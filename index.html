@@ -172,11 +172,11 @@
         <button id="newProjectBtn">+ Add project</button>
       </div>
       <div class="table-wrap glass"><table id="activeProjTable"><thead><tr>
-        <th>Client Name</th><th>Client Email</th><th>DOJ</th><th>Company Name</th><th>Project Type</th>
+        <th>Client Name</th><th>Client Email</th><th>DOJ</th><th>Company Name</th>
         <th>Revenue ($)</th><th>No. of Projects</th><th>Managed by</th><th>Actions</th></tr></thead><tbody></tbody></table></div>
       <div class="section-head"><h3>Ended projects</h3><span class="muted small">Ended services · not counted in total revenue</span></div>
       <div class="table-wrap glass"><table id="archivedProjTable" class="archived-table"><thead><tr>
-        <th>Client Name</th><th>Client Email</th><th>DOJ</th><th>Company Name</th><th>Project Type</th>
+        <th>Client Name</th><th>Client Email</th><th>DOJ</th><th>Company Name</th>
         <th>Revenue ($)</th><th>No. of Projects</th><th>Managed by</th><th>Actions</th></tr></thead><tbody></tbody></table></div>
     </main>
 
@@ -240,10 +240,9 @@
       </div>
       <div class="row">
         <label>Company Name <input id="pLlc" /></label>
-        <label>No. of Projects <input id="pNum" type="number" min="0" step="1" placeholder="1" /></label>
+        <label>No. of Projects <input id="pNum" type="number" min="0" step="any" placeholder="1" /></label>
       </div>
       <div class="row">
-        <label>Project Type <select id="pType"><option value="">– select –</option><option>Half Time</option><option>Full Time</option></select></label>
         <label>Project Revenue ($) <input id="pRevenue" type="number" min="0" step="0.01" placeholder="0.00" /></label>
       </div>
       <label>Managed by (supervisor) <select id="pManager"></select></label>
@@ -295,6 +294,6 @@
 
   <div id="toast" class="toast hidden"></div>
 
-  <script type="module" src="app.js?v=20"></script>
+  <script type="module" src="app.js?v=21"></script>
 </body>
 </html>

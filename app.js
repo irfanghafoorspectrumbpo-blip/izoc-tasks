@@ -209,10 +209,9 @@ async function saveTaskField(t, field, value) {
   if (field === "recurrence") {
     if (value) {
       upd.priority = "High";
-      if (t.status === "In Progress" && t.lastResumeAt) { upd.workMs = (t.workMs || 0) + Date.now() - toDate(t.lastResumeAt).getTime(); upd.lastResumeAt = null; }
       action = `Made ongoing (${value})`;
     } else {
-      if (t.status === "In Progress") upd.lastResumeAt = serverTimestamp();
+      if (t.status === "In Progress" && !t.lastResumeAt) upd.lastResumeAt = serverTimestamp();
       action = "Made one-time";
     }
   }
@@ -622,17 +621,24 @@ function renderTasks() {
   $("ongoingTable").querySelector("tbody").innerHTML = ong.map(row).join("");
   tickTimers();
 }
+// ongoing tasks: work logged today (Pacific) from completed sessions
+function todayLoggedMs(t) {
+  const d = ptToday();
+  return (t.history || []).filter((h) => h.day === d && h.ms).reduce((s, h) => s + h.ms, 0);
+}
 function timerCell(t, mine, canManage) {
-  if (isOngoing(t)) return "";
+  const og = isOngoing(t);
   const can = mine || canManage;
-  const started = t.startedAt ? `<div class="tm-start">Started ${fmtDT(t.startedAt)}</div>` : "";
-  if (t.status === "In Progress") {
+  const logged = og ? todayLoggedMs(t) : 0;
+  const started = og ? (logged ? `<div class="tm-start">Today: ${fmtDur(logged)} logged</div>` : "")
+    : t.startedAt ? `<div class="tm-start">Started ${fmtDT(t.startedAt)}</div>` : "";
+  if (t.status === "In Progress" && (t.lastResumeAt || !og)) {
     const base = t.workMs || 0, res = t.lastResumeAt ? toDate(t.lastResumeAt).getTime() : Date.now();
     return `<div class="tm">${can ? `<div class="tm-btns"><button class="btn-pause" data-act="hold" data-id="${t.id}" title="Pause the timer (break)">❚❚ Pause</button><button class="btn-complete" data-act="complete" data-id="${t.id}">✓ Complete</button></div>` : `<span class="badge ${statusClass(t.status)}">In Progress</span>`}
       <span class="live-timer" data-base="${base}" data-res="${res}">${clock(base + Date.now() - res)}</span>${started}</div>`;
   }
   const paused = t.workMs ? `<span class="live-timer paused">${clock(t.workMs)}</span>` : "";
-  return `<div class="tm">${can ? `<button class="btn-start" data-act="start" data-id="${t.id}">▶ ${t.status === "On Hold" || t.workMs ? "Resume" : "Start"}</button>` : `<span class="badge ${statusClass(t.status)}">${esc(stLabel(t.status))}</span>`}${paused}${started}</div>`;
+  return `<div class="tm">${can ? `<button class="btn-start" data-act="start" data-id="${t.id}">▶ ${t.workMs ? "Resume" : "Start"}</button>` : `<span class="badge ${statusClass(t.status)}">${esc(stLabel(t.status))}</span>`}${paused}${started}</div>`;
 }
 function clock(ms) { const s = Math.max(0, Math.floor(ms / 1000)); const p = (n) => String(n).padStart(2, "0"); return `${p(Math.floor(s / 3600))}:${p(Math.floor(s / 60) % 60)}:${p(s % 60)}`; }
 function tickTimers() { document.querySelectorAll(".live-timer").forEach((el) => { el.textContent = clock(Number(el.dataset.base) + Date.now() - Number(el.dataset.res)); }); }
@@ -692,11 +698,16 @@ $("taskTable").onclick = async (e) => {
 
 async function changeStatus(t, status) {
   const now = Timestamp.now();
-  if (isOngoing(t)) {
-    if (status === "Completed") return;
-    const u = { status, updatedAt: serverTimestamp(), history: arrayUnion({ at: now, by: me.uid, action: `${stLabel(t.status)} → ${stLabel(status)}` }) };
-    if (status === "In Progress" && !t.startedAt) u.startedAt = serverTimestamp();
-    await updateDoc(doc(db, "tasks", t.id), u); toast(`Marked ${stLabel(status)}`); return;
+  if (isOngoing(t) && status === "Completed") {
+    // ongoing task: log this session's time for today (Pacific) and stay on the list
+    let ms = t.workMs || 0;
+    if (t.status === "In Progress" && t.lastResumeAt) ms += now.toMillis() - toDate(t.lastResumeAt).getTime();
+    const day = ptToday();
+    await updateDoc(doc(db, "tasks", t.id), {
+      status: "Not Started", workMs: 0, lastResumeAt: null, updatedAt: serverTimestamp(),
+      history: arrayUnion({ at: now, by: me.uid, day, ms, action: `Completed for ${fmtDay(day)} · worked ${fmtDur(ms) || "0m"}` })
+    });
+    toast(`Logged ${fmtDur(ms) || "0m"} for today`); return;
   }
   const upd = { status, updatedAt: serverTimestamp() };
   let work = t.workMs || 0;
@@ -891,7 +902,7 @@ function openProjectModal(p) {
   setOptions($("pManager"), supervisorsList().map((u) => [u.uid, u.name]), "– choose –");
   $("pClient").value = d.clientName || ""; $("pClientEmail").value = d.clientEmail || "";
   $("pClientId").value = d.clientId || ""; $("pDoj").value = d.doj || ""; $("pNum").value = d.numProjects ?? "";
-  $("pLlc").value = d.llcName || ""; $("pType").value = d.projectType || "";
+  $("pLlc").value = d.llcName || "";
   $("pRevenue").value = d.revenue ?? "";
   $("pManager").value = d.managerId || (isSup() ? me.uid : "");
   $("clientLimitMsg").textContent = "";
@@ -912,7 +923,7 @@ $("projectForm").onsubmit = async (e) => {
   const details = {
     clientName: client, clientEmail: $("pClientEmail").value.trim(), llcName: $("pLlc").value.trim(),
     clientId: $("pClientId").value.trim(), doj: $("pDoj").value, numProjects: $("pNum").value === "" ? null : Number($("pNum").value),
-    projectType: $("pType").value, revenue: rev === "" ? null : Number(rev), managerId: $("pManager").value,
+    revenue: rev === "" ? null : Number(rev), managerId: $("pManager").value,
     teamId: editingProjectId ? teamOf(projects[editingProjectId]) : viewTeam,
     updatedAt: serverTimestamp(), updatedBy: me.uid
   };
@@ -953,8 +964,8 @@ function renderRevenue() {
   const cards = [];
   const kpis = `<div class="cards">
     <div class="card glass green"><div class="num">${money(total)}</div><div class="lbl">Total revenue (current projects)</div></div>
-    <div class="card glass"><div class="num">${Object.values(projects).filter((p) => p.active !== false).length}</div><div class="lbl">Current projects</div></div>
-    <div class="card glass"><div class="num">${new Set(Object.values(projects).filter((p) => p.active !== false).map((p) => clientKey(projectDetails[p.id]?.clientName)).filter(Boolean)).size}</div><div class="lbl">Current clients</div></div>
+    <div class="card glass"><div class="num">${+Object.values(projects).filter((p) => p.active !== false).reduce((s, p) => s + (Number(projectDetails[p.id]?.numProjects) || 0), 0).toFixed(2)}</div><div class="lbl">Current projects</div></div>
+    <div class="card glass"><div class="num">${Object.values(users).filter((u) => u.role !== "pending").length}</div><div class="lbl">No. of employees</div></div>
     <div class="card glass red"><div class="num">${money(archived)}</div><div class="lbl">Ended (not counted)</div></div>
   </div>`;
   const seen = (u) => u.role !== "pending" && (isSenior() || u.uid === me.uid);
@@ -976,7 +987,6 @@ function projRow(p, archived) {
     <td>${ed("proj", p.id, "clientEmail", d.clientEmail, d.clientEmail ? `<a href="mailto:${esc(d.clientEmail)}">${esc(d.clientEmail)}</a>` : "", "email")}</td>
     <td>${dateInl("proj", p.id, "doj", d.doj)}</td>
     <td>${ed("proj", p.id, "llcName", d.llcName)}</td>
-    <td>${sel("proj", p.id, "projectType", d.projectType || "", [["", "– select –"], ["Half Time", "Half Time"], ["Full Time", "Full Time"]], true, `data-pt="${esc(d.projectType || "")}"`)}</td>
     <td><b>${ed("proj", p.id, "revenue", d.revenue ?? "", d.revenue === null || d.revenue === undefined || d.revenue === "" ? "" : money(d.revenue), "number")}</b></td>
     <td>${ed("proj", p.id, "numProjects", d.numProjects ?? "", d.numProjects ?? "", "number")}</td>
     <td>${sel("proj", p.id, "managerId", d.managerId || "", mgrOpts)}</td>
@@ -993,11 +1003,11 @@ function renderProjects() {
   const nTotal = active.reduce((s, p) => s + (Number(projectDetails[p.id]?.numProjects) || 0), 0);
   $("activeProjTable").querySelector("tbody").innerHTML = active.length
     ? active.map((p) => projRow(p, false)).join("") +
-      `<tr class="total-row"><td colspan="5">Total (current projects)</td><td>${money(total)}</td><td>${nTotal || ""}</td><td colspan="2"></td></tr>`
-    : `<tr><td colspan="9" class="muted">No current projects yet. Click + Add project.</td></tr>`;
+      `<tr class="total-row"><td colspan="4">Total (current projects)</td><td>${money(total)}</td><td>${nTotal ? +nTotal.toFixed(2) : ""}</td><td colspan="2"></td></tr>`
+    : `<tr><td colspan="8" class="muted">No current projects yet. Click + Add project.</td></tr>`;
   $("archivedProjTable").querySelector("tbody").innerHTML = archived.length
     ? archived.map((p) => projRow(p, true)).join("")
-    : `<tr><td colspan="9" class="muted">No ended projects.</td></tr>`;
+    : `<tr><td colspan="8" class="muted">No ended projects.</td></tr>`;
   renderRevenue();
 }
 $("tab-projects").onclick = async (e) => {
