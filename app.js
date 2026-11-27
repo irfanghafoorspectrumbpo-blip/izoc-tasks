@@ -489,7 +489,7 @@ function switchTab(tab) {
   $("taskToolbar").classList.toggle("hidden", !["tasks", "ongoing", "completed"].includes(tab));
   $("fStatus").classList.toggle("hidden", tab !== "tasks");
   $("newTaskBtn").classList.toggle("hidden", !["tasks", "ongoing"].includes(tab) || !isStaff());
-  if (tab === "creds") { credsWanted = true; syncCredSubs(); renderCreds(); }
+  if (tab === "creds") { if (!$("credSearch").dataset.typed) $("credSearch").value = ""; credsWanted = true; syncCredSubs(); renderCreds(); }
 }
 
 function renderAll() { syncProjectNames(); syncTaskManagers(); fillFilters(); renderTasks(); renderDashboard(); renderProjects(); renderTeam(); syncCredSubs(); renderCreds(); }
@@ -1347,7 +1347,7 @@ function credCell(pid, r, f, can, show) {
   }
   const type = secret && !show ? "password" : "text";
   const open = f === "link" && safeUrl(v) ? `<a class="cr-link" href="${esc(safeUrl(v))}" target="_blank" rel="noopener" title="Open">↗</a>` : "";
-  return `<div class="cr-cell"><input class="cr-in" type="${type}" autocomplete="off" data-f="${f}" value="${esc(v)}" placeholder="${f === "link" ? "https://" : ""}" />${copy}${open}</div>`;
+  return `<div class="cr-cell"><input class="cr-in" type="${type}" name="cr-${f}-${Math.random().toString(36).slice(2, 8)}" autocomplete="${type === "password" ? "new-password" : "off"}" data-lpignore="true" data-form-type="other" data-f="${f}" value="${esc(v)}" placeholder="${f === "link" ? "https://" : ""}" />${copy}${open}</div>`;
 }
 // Same client + same store across several projects shows as one block.
 const credKey = (p) => clientKey(credClient(p)) + "|" + clientKey(credStore(p));
@@ -1397,7 +1397,10 @@ function renderCreds() {
   $("credEmpty").classList.toggle("hidden", !none);
   $("credEmpty").textContent = q ? `Nothing matches "${$("credSearch").value.trim()}".` : "No current projects to show yet.";
 }
-$("credSearch").oninput = () => renderCreds();
+$("credSearch").oninput = () => { $("credSearch").dataset.typed = "1"; renderCreds(); };
+// Chrome fills saved logins into the search box; keep it read-only until the user clicks it.
+$("credSearch").addEventListener("focus", () => $("credSearch").removeAttribute("readonly"));
+$("credSearch").addEventListener("blur", () => $("credSearch").setAttribute("readonly", ""));
 $("credShow").onchange = () => renderCreds();
 $("credTable").addEventListener("focusout", () => setTimeout(() => { if (credNeedRender && !credFocused()) renderCreds(); }, 200));
 $("credTable").addEventListener("change", async (e) => {
