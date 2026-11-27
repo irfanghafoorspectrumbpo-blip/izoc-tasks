@@ -54,6 +54,16 @@ const isSup = () => me?.role === "supervisor";
 const isStaff = () => isSenior() || isSup();
 const isOwner = () => isSenior() && me?.owner === true;
 const teamOf = (x) => x?.teamId || HOME_TEAM;
+// Per-employee access (set by owner / supervisors in Manage access). Only applies to Task Access members;
+// Admins and Managers keep their full role access.
+const PAGE_ACCESS = [["tasks", "Pending Tasks", ["none", "view", "edit"]], ["ongoing", "Ongoing Tasks", ["none", "view", "edit"]],
+  ["completed", "Completed", ["none", "view"]], ["dashboard", "Dashboard", ["none", "view"]], ["projects", "Projects", ["none", "view", "edit"]]];
+const DEFAULT_PAGES = { tasks: "edit", ongoing: "none", completed: "view", dashboard: "view", projects: "none" };
+const ACC_LABEL = { none: "No access", view: "View only", edit: "Edit" };
+const pageAccOf = (u, p) => u?.access?.pages?.[p] || DEFAULT_PAGES[p] || "none";
+const pageAcc = (p) => (isStaff() ? "edit" : pageAccOf(me, p));
+const credAccOf = (u, pid) => u?.access?.creds?.[pid] || "none";
+const credAcc = (pid) => (isStaff() ? "edit" : credAccOf(me, pid));
 const teamName = (id) => teams[id]?.name || (id === HOME_TEAM ? "Team Arsalan" : "Team");
 
 function toast(msg) {
@@ -198,7 +208,7 @@ async function saveField(kind, id, field, value, type) {
     await setDoc(doc(db, "projectDetails", id), upd, { merge: true });
     if (field === "clientName" || field === "llcName") {
       const d = { ...(projectDetails[id] || {}), [field]: value };
-      const name = projName(d); if (name) await updateDoc(doc(db, "projects", id), { name });
+      const name = projName(d); if (name) await updateDoc(doc(db, "projects", id), { name, clientName: d.clientName || "", storeName: d.llcName || "" });
     }
     return;
   }
@@ -358,7 +368,10 @@ function startApp() {
   document.querySelectorAll(".staff-only").forEach((el) => el.classList.toggle("hidden", !isStaff()));
   document.querySelectorAll(".senior-only").forEach((el) => el.classList.toggle("hidden", !isSenior()));
   $("teamSwitch").classList.toggle("hidden", !isOwner());
-  switchTab("tasks");
+  $("openAccess").classList.toggle("hidden", !isStaff());
+  applyTabAccess();
+  switchTab(firstTab());
+  accessKey = JSON.stringify(me.access || {});
 
   const owner = isOwner(), myTeamId = teamOf(me);
   // Owner loads every team; everyone else only their own team (must match the security rules).
@@ -378,11 +391,13 @@ function startApp() {
   unsubs.push(load("users", (d) => ({ uid: d.id, ...d.data() }), (m) => {
     allUsers = m;
     if (allUsers[me.uid]) me = { ...me, ...allUsers[me.uid] };
+    if (!isStaff() && accessKey !== null && JSON.stringify(me.access || {}) !== accessKey) { toast("Your access was updated"); setTimeout(() => location.reload(), 1200); }
     renderMe();
   }));
   unsubs.push(load("projects", (d) => ({ id: d.id, ...d.data() }), (m) => (allProjects = m)));
   if (isSenior()) unsubs.push(load("invites", (d) => d.data(), (m) => (allInvites = m)));
-  if (isStaff()) unsubs.push(load("projectDetails", (d) => d.data(), (m) => (allDetails = m)));
+  if (isStaff() || pageAcc("projects") !== "none") unsubs.push(load("projectDetails", (d) => d.data(), (m) => (allDetails = m)));
+  unsubs.push(clearCredSubs);
 
   // Task queries must match the security rules.
   const col = collection(db, "tasks");
@@ -406,6 +421,18 @@ function startApp() {
   // refresh running timers every minute
   unsubs.push(((h) => () => clearInterval(h))(setInterval(() => { if (!inlineActive && !document.activeElement?.classList?.contains("inl")) renderTasks(); }, 60000)));
 }
+
+let accessKey = null;
+function tabVisible(tab) {
+  if (tab === "team") return isSenior();
+  if (tab === "creds") return isStaff() || Object.values(me?.access?.creds || {}).some((v) => v !== "none");
+  if (tab === "ongoing") return isSenior() || (!isStaff() && pageAcc("ongoing") !== "none");
+  if (tab === "projects") return isStaff() || pageAcc("projects") !== "none";
+  if (isStaff()) return true;
+  return pageAcc(tab) !== "none";
+}
+function applyTabAccess() { document.querySelectorAll(".tab").forEach((b) => b.classList.toggle("hidden", !tabVisible(b.dataset.tab))); }
+function firstTab() { return [...document.querySelectorAll(".tab")].map((b) => b.dataset.tab).find(tabVisible) || "tasks"; }
 
 // ---------- teams: view filter, switcher, one-time tagging of old data ----------
 function applyView() {
@@ -459,9 +486,10 @@ function switchTab(tab) {
   $("taskToolbar").classList.toggle("hidden", !["tasks", "ongoing", "completed"].includes(tab));
   $("fStatus").classList.toggle("hidden", tab !== "tasks");
   $("newTaskBtn").classList.toggle("hidden", !["tasks", "ongoing"].includes(tab) || !isStaff());
+  if (tab === "creds") { credsWanted = true; syncCredSubs(); renderCreds(); }
 }
 
-function renderAll() { syncProjectNames(); syncTaskManagers(); fillFilters(); renderTasks(); renderDashboard(); renderProjects(); renderTeam(); }
+function renderAll() { syncProjectNames(); syncTaskManagers(); fillFilters(); renderTasks(); renderDashboard(); renderProjects(); renderTeam(); syncCredSubs(); renderCreds(); }
 
 // people this user may assign to
 function assignableUsers() {
@@ -561,9 +589,15 @@ $("doneSearch").oninput = () => renderDone();
 function projName(d) { return String(d?.clientName || "").trim() || String(d?.llcName || "").trim(); }
 let projSynced = false;
 function syncProjectNames() {
-  if (projSynced || !isStaff() || !Object.keys(projectDetails).length || !Object.keys(projects).length) return;
+  if (projSynced || !(isStaff() || pageAcc("projects") === "edit") || !Object.keys(projectDetails).length || !Object.keys(projects).length) return;
   projSynced = true;
-  Object.values(projects).forEach((p) => { const n = projName(projectDetails[p.id]); if (n && n !== p.name) updateDoc(doc(db, "projects", p.id), { name: n }).catch(() => {}); });
+  Object.values(projects).forEach((p) => {
+    const d = projectDetails[p.id] || {}, n = projName(d), upd = {};
+    if (n && n !== p.name) upd.name = n;
+    if ((d.clientName || "") !== (p.clientName || "")) upd.clientName = d.clientName || "";
+    if ((d.llcName || "") !== (p.storeName || "")) upd.storeName = d.llcName || "";
+    if (Object.keys(upd).length) updateDoc(doc(db, "projects", p.id), upd).catch(() => {});
+  });
 }
 function projLabel(pid) {
   const p = projects[pid]; const c = projectDetails[pid]?.clientName;
@@ -597,13 +631,14 @@ function renderTasks() {
   if (!me) return;
   if (inlineActive || inlFocused()) { needRender = true; return; }
   const list = filteredTasks("open");
+  const splitOg = isSenior() || (!isStaff() && pageAcc("ongoing") !== "none");
   renderDone();
   const projOpts = activeProjects().map((p) => [p.id, projects[p.id].name]);
   const peopleOpts = assignableUsers().sort((a, b) => a.name.localeCompare(b.name)).map((u) => [u.uid, u.name]);
   const row = (t) => {
-    const mine = isAssignee(t);
-    const canManage = canManageTask(t);
     const og = isOngoing(t);
+    const mine = isAssignee(t) && (isStaff() || pageAcc(og && splitOg ? "ongoing" : "tasks") === "edit");
+    const canManage = canManageTask(t);
     const pOpts = projOpts.some(([v]) => v === t.projectId) ? projOpts : [[t.projectId, projects[t.projectId]?.name || t.projectName || "(removed)"], ...projOpts];
     const uOpts = peopleOpts.some(([v]) => v === t.assigneeId) ? peopleOpts : [[t.assigneeId, userName(t.assigneeId)], ...peopleOpts];
     const stOpts = og ? [["Not Started", "Assigned"], ["In Progress", "In Progress"]] : [["Not Started", "Assigned"], ["In Progress", "In Progress"], ["Completed", "Completed"]];
@@ -625,9 +660,8 @@ function renderTasks() {
       <td><div class="actions">${btns.map(([a, l]) => `<button class="secondary small-btn" data-act="${a}" data-id="${t.id}">${l}</button>`).join("")}</div></td>
     </tr>`;
   };
-  const senior = isSenior();
-  const pend = senior ? list.filter((t) => !isOngoing(t)) : list;
-  const ong = senior ? list.filter((t) => isOngoing(t)) : [];
+  const pend = splitOg ? list.filter((t) => !isOngoing(t)) : list;
+  const ong = splitOg ? list.filter((t) => isOngoing(t)) : [];
   $("taskEmpty").classList.toggle("hidden", pend.length > 0);
   $("taskTable").querySelector("tbody").innerHTML = pend.map(row).join("");
   $("ongoingEmpty").classList.toggle("hidden", ong.length > 0);
@@ -942,8 +976,9 @@ $("projectForm").onsubmit = async (e) => {
   };
   try {
     let id = editingProjectId;
-    if (id) await updateDoc(doc(db, "projects", id), { name });
-    else id = (await addDoc(collection(db, "projects"), { name, active: true, teamId: viewTeam, createdBy: me.uid, createdAt: serverTimestamp() })).id;
+    const names = { name, clientName: details.clientName, storeName: details.llcName };
+    if (id) await updateDoc(doc(db, "projects", id), names);
+    else id = (await addDoc(collection(db, "projects"), { ...names, active: true, teamId: viewTeam, createdBy: me.uid, createdAt: serverTimestamp() })).id;
     await setDoc(doc(db, "projectDetails", id), details, { merge: true });
     $("projectModal").close(); toast(editingProjectId ? "Project updated" : "Project added");
   } catch (err) { toast(niceErr(err)); }
@@ -992,22 +1027,24 @@ function renderRevenue() {
 
 function projRow(p, archived) {
   const d = projectDetails[p.id] || {};
+  const can = isStaff() || pageAcc("projects") === "edit";
   const mgrOpts = [["", "– choose –"], ...supervisorsList().map((u) => [u.uid, u.name])];
   if (d.managerId && !mgrOpts.some(([v]) => v === d.managerId)) mgrOpts.push([d.managerId, userName(d.managerId)]);
   return `<tr>
-    <td class="client-cell"><b>${ed("proj", p.id, "clientName", d.clientName)}</b>
-      <div class="client-id">ID: ${ed("proj", p.id, "clientId", d.clientId, d.clientId ? esc(d.clientId) : '<span class="ph">add</span>')}</div></td>
-    <td>${ed("proj", p.id, "clientEmail", d.clientEmail, d.clientEmail ? `<a href="mailto:${esc(d.clientEmail)}">${esc(d.clientEmail)}</a>` : "", "email")}</td>
-    <td>${dateInl("proj", p.id, "doj", d.doj)}</td>
-    <td>${ed("proj", p.id, "llcName", d.llcName)}</td>
-    <td><b>${ed("proj", p.id, "revenue", d.revenue ?? "", d.revenue === null || d.revenue === undefined || d.revenue === "" ? "" : money(d.revenue), "number")}</b></td>
-    <td>${ed("proj", p.id, "numProjects", d.numProjects ?? "", d.numProjects ?? "", "number")}</td>
-    <td>${sel("proj", p.id, "managerId", d.managerId || "", mgrOpts)}</td>
-    <td><div class="actions"><button class="secondary small-btn" data-pact="toggle" data-id="${p.id}">${archived ? "Restore" : "End"}</button>
+    <td class="client-cell"><b>${ed("proj", p.id, "clientName", d.clientName, null, "text", can)}</b>
+      <div class="client-id">ID: ${ed("proj", p.id, "clientId", d.clientId, d.clientId ? esc(d.clientId) : '<span class="ph">add</span>', "text", can)}</div></td>
+    <td>${ed("proj", p.id, "clientEmail", d.clientEmail, d.clientEmail ? `<a href="mailto:${esc(d.clientEmail)}">${esc(d.clientEmail)}</a>` : "", "email", can)}</td>
+    <td>${dateInl("proj", p.id, "doj", d.doj, can)}</td>
+    <td>${ed("proj", p.id, "llcName", d.llcName, null, "text", can)}</td>
+    <td><b>${ed("proj", p.id, "revenue", d.revenue ?? "", d.revenue === null || d.revenue === undefined || d.revenue === "" ? "" : money(d.revenue), "number", can)}</b></td>
+    <td>${ed("proj", p.id, "numProjects", d.numProjects ?? "", d.numProjects ?? "", "number", can)}</td>
+    <td>${sel("proj", p.id, "managerId", d.managerId || "", mgrOpts, can)}</td>
+    <td><div class="actions">${can ? `<button class="secondary small-btn" data-pact="toggle" data-id="${p.id}">${archived ? "Restore" : "End"}</button>` : ""}
       ${isSenior() ? `<button class="secondary small-btn" data-pact="delete" data-id="${p.id}">Delete</button>` : ""}</div></td></tr>`;
 }
 function renderProjects() {
-  if (!isStaff()) return;
+  if (!isStaff() && pageAcc("projects") === "none") return;
+  $("newProjectBtn").classList.toggle("hidden", !(isStaff() || pageAcc("projects") === "edit"));
   const all = Object.values(projects);
   const sortFn = (a, b) => (projectDetails[a.id]?.clientName || "").localeCompare(projectDetails[b.id]?.clientName || "") || a.name.localeCompare(b.name);
   const active = all.filter((p) => p.active !== false).sort(sortFn);
@@ -1270,3 +1307,167 @@ function labelCells(root = document) {
 }
 new MutationObserver(() => { clearTimeout(labelCells._t); labelCells._t = setTimeout(labelCells, 30); })
   .observe(document.body, { childList: true, subtree: true });
+
+// ---------- credentials (projects/{pid}/creds/{id}) ----------
+// One block per current project: Store + Client come from the project; rows are typed in by hand.
+const CRED_FIELDS = ["platform", "username", "password", "twofa", "recovery", "sheetName", "link"];
+const CRED_SECRET = ["password", "twofa", "recovery"];
+let creds = {};            // pid -> { id -> row }
+let credUnsubs = {};       // pid -> unsubscribe
+let credsWanted = false;   // load only after the Credentials tab is opened
+const credDrafts = {};     // pid -> extra blank rows added with + Add
+function clearCredSubs() { Object.values(credUnsubs).forEach((u) => u()); credUnsubs = {}; creds = {}; credsWanted = false; }
+const credProjects = () => Object.values(projects).filter((p) => p.active !== false && credAcc(p.id) !== "none")
+  .sort((a, b) => credClient(a).localeCompare(credClient(b)) || credStore(a).localeCompare(credStore(b)));
+const credClient = (p) => String(projectDetails[p.id]?.clientName || p.clientName || "").trim();
+const credStore = (p) => String(projectDetails[p.id]?.llcName || p.storeName || "").trim() || p.name || "";
+function syncCredSubs() {
+  if (!me || !credsWanted) return;
+  const want = new Set(credProjects().map((p) => p.id));
+  Object.keys(credUnsubs).forEach((pid) => { if (!want.has(pid)) { credUnsubs[pid](); delete credUnsubs[pid]; delete creds[pid]; } });
+  want.forEach((pid) => {
+    if (credUnsubs[pid]) return;
+    credUnsubs[pid] = onSnapshot(collection(db, "projects", pid, "creds"), (s) => {
+      const m = {}; s.forEach((d) => (m[d.id] = { id: d.id, ...d.data() }));
+      creds[pid] = m; renderCreds();
+    }, (err) => { console.warn("creds", pid, err); creds[pid] = {}; renderCreds(); });
+  });
+}
+const credFocused = () => !!document.activeElement?.closest?.("#credTable");
+let credNeedRender = false;
+const safeUrl = (u) => (/^https?:\/\//i.test(String(u || "").trim()) ? String(u).trim() : "");
+function credCell(pid, r, f, can, show) {
+  const v = r?.[f] || "";
+  const secret = CRED_SECRET.includes(f);
+  const copy = secret && v ? `<button type="button" class="cr-copy" data-copy="${esc(v)}" title="Copy">⧉</button>` : "";
+  if (!can) {
+    if (f === "link") { const u = safeUrl(v); return u ? `<a class="cr-link" href="${esc(u)}" target="_blank" rel="noopener">Open ↗</a>` : `<span class="cr-ro">${esc(v)}</span>`; }
+    return `<div class="cr-cell"><span class="cr-ro">${secret && !show && v ? "••••••••" : esc(v)}</span>${copy}</div>`;
+  }
+  const type = secret && !show ? "password" : "text";
+  const open = f === "link" && safeUrl(v) ? `<a class="cr-link" href="${esc(safeUrl(v))}" target="_blank" rel="noopener" title="Open">↗</a>` : "";
+  return `<div class="cr-cell"><input class="cr-in" type="${type}" autocomplete="off" data-f="${f}" value="${esc(v)}" placeholder="${f === "link" ? "https://" : ""}" />${copy}${open}</div>`;
+}
+function renderCreds() {
+  if (!me || currentTab !== "creds") return;
+  if (credFocused()) { credNeedRender = true; return; }
+  credNeedRender = false;
+  const show = $("credShow").checked;
+  const q = $("credSearch").value.trim().toLowerCase();
+  const head = $("credTable").querySelector("thead").outerHTML;
+  const blocks = [];
+  credProjects().forEach((p) => {
+    const can = credAcc(p.id) === "edit";
+    const rows = Object.values(creds[p.id] || {}).sort((a, b) => (toDate(a.createdAt)?.getTime() || 0) - (toDate(b.createdAt)?.getTime() || 0));
+    const store = credStore(p), client = credClient(p);
+    let shown = rows;
+    if (q) {
+      const top = (store + " " + client).toLowerCase().includes(q);
+      shown = top ? rows : rows.filter((r) => [r.platform, r.username, r.sheetName].join(" ").toLowerCase().includes(q));
+      if (!top && !shown.length) return;
+    }
+    const drafts = can && !q ? Math.max(credDrafts[p.id] || 0, rows.length ? 0 : 1) : 0;
+    const trs = [...shown.map((r) => ({ r, id: r.id })), ...Array.from({ length: drafts }, () => ({ r: null, id: "" }))];
+    const span = trs.length + (can ? 1 : 0) || 1;
+    const lead = `<td class="cr-store" rowspan="${span}">${esc(store)}</td><td class="cr-client" rowspan="${span}">${esc(client)}</td>`;
+    const body = trs.map((x, i) => `<tr data-pid="${esc(p.id)}" data-cid="${esc(x.id)}">${i === 0 ? lead : ""}
+      ${CRED_FIELDS.map((f) => `<td>${credCell(p.id, x.r, f, can, show)}</td>`).join("")}
+      <td>${can && x.id ? `<button type="button" class="cr-del" data-del="1" title="Delete row">✕</button>` : ""}</td></tr>`).join("");
+    const add = can ? `<tr class="cr-add-row">${trs.length ? "" : lead}<td colspan="8"><button type="button" class="secondary small-btn cr-add" data-add="${esc(p.id)}">+ Add</button></td></tr>` : "";
+    blocks.push(`<tbody>${body || `<tr>${lead}<td colspan="8" class="muted small">No logins yet.</td></tr>`}${add}</tbody>`);
+  });
+  $("credTable").innerHTML = head + blocks.join("");
+  const none = !blocks.length;
+  $("credEmpty").classList.toggle("hidden", !none);
+  $("credEmpty").textContent = q ? `Nothing matches "${$("credSearch").value.trim()}".` : "No current projects to show yet.";
+}
+$("credSearch").oninput = () => renderCreds();
+$("credShow").onchange = () => renderCreds();
+$("credTable").addEventListener("focusout", () => setTimeout(() => { if (credNeedRender && !credFocused()) renderCreds(); }, 200));
+$("credTable").addEventListener("change", async (e) => {
+  const inp = e.target.closest(".cr-in"); if (!inp) return;
+  const tr = inp.closest("tr"), pid = tr.dataset.pid;
+  const val = inp.value.trim().slice(0, 2000);
+  try {
+    if (!tr.dataset.cid) {
+      // blank row: the first typed value creates the row with everything typed in it so far
+      if (!tr._create) {
+        const data = { teamId: teamOf(projects[pid]), createdAt: Timestamp.fromMillis(nowMs()), createdBy: me.uid, updatedAt: serverTimestamp(), updatedBy: me.uid };
+        tr.querySelectorAll(".cr-in").forEach((i) => (data[i.dataset.f] = i.value.trim().slice(0, 2000)));
+        tr._create = addDoc(collection(db, "projects", pid, "creds"), data);
+        if (credDrafts[pid]) credDrafts[pid]--;
+        tr.dataset.cid = (await tr._create).id;
+      } else { tr.dataset.cid = (await tr._create).id; await updateDoc(doc(db, "projects", pid, "creds", tr.dataset.cid), { [inp.dataset.f]: val, updatedAt: serverTimestamp(), updatedBy: me.uid }); }
+    } else {
+      await updateDoc(doc(db, "projects", pid, "creds", tr.dataset.cid), { [inp.dataset.f]: val, updatedAt: serverTimestamp(), updatedBy: me.uid });
+    }
+    toast("Saved");
+  } catch (err) { toast(niceErr(err)); }
+});
+$("credTable").addEventListener("click", async (e) => {
+  const c = e.target.closest("[data-copy]");
+  if (c) { try { await navigator.clipboard.writeText(c.dataset.copy); toast("Copied"); } catch { toast("Copy failed"); } return; }
+  const a = e.target.closest("[data-add]");
+  if (a) { const pid = a.dataset.add; const n = Object.keys(creds[pid] || {}).length; credDrafts[pid] = Math.max(credDrafts[pid] || 0, n ? 0 : 1) + 1; renderCreds(); return; }
+  const d = e.target.closest("[data-del]");
+  if (d) {
+    const tr = d.closest("tr");
+    if (!confirm("Delete this login row?")) return;
+    try { await deleteDoc(doc(db, "projects", tr.dataset.pid, "creds", tr.dataset.cid)); toast("Deleted"); } catch (err) { toast(niceErr(err)); }
+  }
+});
+
+// ---------- manage access (owner: every team in view; supervisors: their own team) ----------
+let accUid = null;
+const accPeople = () => Object.values(users).filter((u) => u.role === "member").sort((a, b) => (a.name || "").localeCompare(b.name || ""));
+function accSummary(u) {
+  const pages = PAGE_ACCESS.filter(([k]) => pageAccOf(u, k) !== "none").map(([k, l]) => `${l}${pageAccOf(u, k) === "edit" ? " (edit)" : ""}`);
+  const nc = Object.values(u.access?.creds || {}).filter((v) => v !== "none").length;
+  return [pages.join(", ") || "No pages", `Credentials: ${nc ? nc + " client" + (nc > 1 ? "s" : "") : "none"}`].join(" · ");
+}
+function renderAccList() {
+  const list = accPeople();
+  $("accTable").querySelector("tbody").innerHTML = list.map((u) => `<tr><td><b>${esc(u.name)}</b><div class="small muted">${esc(u.email || "")}</div></td>
+    <td>${esc(desigOf(u) || "")}</td><td class="acc-sum">${esc(accSummary(u))}</td>
+    <td><button type="button" class="secondary small-btn" data-acc="${esc(u.uid)}">Edit access</button></td></tr>`).join("")
+    || `<tr><td colspan="4" class="muted">No Task Access employees in this team yet.</td></tr>`;
+}
+$("openAccess").onclick = () => {
+  $("profileMenu").classList.add("hidden");
+  $("accList").classList.remove("hidden"); $("accForm").classList.add("hidden");
+  renderAccList(); $("accessModal").showModal();
+};
+$("accClose").onclick = () => $("accessModal").close();
+$("accBack").onclick = () => { $("accForm").classList.add("hidden"); $("accList").classList.remove("hidden"); renderAccList(); };
+const accSel = (name, opts, val) => `<select data-acc-key="${esc(name)}">${opts.map((o) => `<option value="${o}" ${o === val ? "selected" : ""}>${ACC_LABEL[o]}</option>`).join("")}</select>`;
+$("accTable").onclick = (e) => {
+  const b = e.target.closest("[data-acc]"); if (!b) return;
+  const u = users[b.dataset.acc]; if (!u) return;
+  accUid = u.uid;
+  $("accTitle").textContent = `Edit access · ${u.name}`;
+  $("accPages").innerHTML = PAGE_ACCESS.map(([k, l, opts]) => `<label>${l} ${accSel("page:" + k, opts, pageAccOf(u, k))}</label>`).join("");
+  const ps = Object.values(projects).filter((p) => p.active !== false)
+    .sort((a, b) => credClient(a).localeCompare(credClient(b)) || credStore(a).localeCompare(credStore(b)));
+  $("accCreds").innerHTML = ps.map((p) => `<label>${esc(credClient(p) || p.name)}${credStore(p) && credStore(p) !== credClient(p) ? ` <span class="muted">· ${esc(credStore(p))}</span>` : ""} ${accSel("cred:" + p.id, ["none", "view", "edit"], credAccOf(u, p.id))}</label>`).join("")
+    || `<span class="muted small">No current projects.</span>`;
+  $("accCredAll").value = ""; $("accMsg").textContent = "";
+  $("accList").classList.add("hidden"); $("accForm").classList.remove("hidden");
+};
+$("accCredAll").onchange = (e) => { if (!e.target.value) return; $("accCreds").querySelectorAll("select").forEach((s) => (s.value = e.target.value)); };
+$("accForm").onsubmit = async (e) => {
+  e.preventDefault();
+  const u = users[accUid]; if (!u) return;
+  const pages = {}, credMap = { ...(u.access?.creds || {}) };
+  $("accForm").querySelectorAll("select[data-acc-key]").forEach((s) => {
+    const [kind, key] = s.dataset.accKey.split(/:(.+)/);
+    if (kind === "page") pages[key] = s.value;
+    if (kind === "cred") { if (s.value === "none") delete credMap[key]; else credMap[key] = s.value; }
+  });
+  $("accSave").disabled = true;
+  try {
+    await updateDoc(doc(db, "users", u.uid), { access: { pages, creds: credMap } });
+    toast(`Access saved for ${u.name}`);
+    $("accBack").onclick();
+  } catch (err) { $("accMsg").textContent = niceErr(err); }
+  $("accSave").disabled = false;
+};

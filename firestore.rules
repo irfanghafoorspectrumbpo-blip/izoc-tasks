@@ -13,6 +13,12 @@ service cloud.firestore {
     function isActive()  { return signedIn() && myRole() in ['senior', 'supervisor', 'member']; }
     // The tool owner (Arsalan) sees and manages every team. Set owner = true on his users doc in the console.
     function isOwner()   { return isSenior() && meDoc().get('owner', false) == true; }
+    // Per-employee access set in "Manage access" (only used for Task Access members)
+    function acc()          { return meDoc().get('access', {}); }
+    function pageAcc(p)     { return acc().get('pages', {}).get(p, 'none'); }
+    function credAcc(pid)   { return acc().get('creds', {}).get(pid, 'none'); }
+    function projView()     { return isActive() && pageAcc('projects') in ['view', 'edit']; }
+    function projEdit()     { return isActive() && pageAcc('projects') == 'edit'; }
 
     // ---------- teams ----------
     function teamExists(t) { return t is string && exists(/databases/$(database)/documents/teams/$(t)); }
@@ -60,6 +66,9 @@ service cloud.firestore {
         || (isSenior() && sameTeam(resource.data)
             && resource.data.get('owner', false) != true
             && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['owner', 'teamId']))
+        // supervisors manage access of the Task Access members in their team
+        || (isSup() && sameTeam(resource.data) && resource.data.role == 'member'
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['access']))
         || (isActive() && request.auth.uid == uid
             && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name', 'phone', 'photo']));
       allow delete: if isOwner()
@@ -75,15 +84,29 @@ service cloud.firestore {
 
     match /projects/{pid} {
       allow read: if isOwner() || (isActive() && sameTeam(resource.data));
-      allow create: if isStaff() && writesTeam();
-      allow update: if isOwner() || (isStaff() && sameTeam(resource.data) && sameTeam(request.resource.data));
+      allow create: if (isStaff() && writesTeam()) || (projEdit() && sameTeam(request.resource.data));
+      allow update: if isOwner() || ((isStaff() || projEdit()) && sameTeam(resource.data) && sameTeam(request.resource.data));
       allow delete: if isOwner() || (isSenior() && sameTeam(resource.data));
+
+      // Credentials: one doc per login row, under its project.
+      match /creds/{cid} {
+        function inTeam()  { return get(/databases/$(database)/documents/projects/$(pid)).data.get('teamId', 'arsalan') == myTeam(); }
+        function canSee()  { return isOwner() || (isStaff() && inTeam()) || (isActive() && inTeam() && credAcc(pid) in ['view', 'edit']); }
+        function canEdit() { return isOwner() || (isStaff() && inTeam()) || (isActive() && inTeam() && credAcc(pid) == 'edit'); }
+        function okData()  {
+          return request.resource.data.keys().hasOnly(['platform', 'username', 'password', 'twofa', 'recovery', 'sheetName', 'link',
+                   'teamId', 'createdAt', 'createdBy', 'updatedAt', 'updatedBy']);
+        }
+        allow read: if canSee();
+        allow create, update: if canEdit() && okData();
+        allow delete: if canEdit();
+      }
     }
 
     match /projectDetails/{pid} {
-      allow read: if isOwner() || (isStaff() && sameTeam(resource.data));
-      allow create: if isStaff() && writesTeam();
-      allow update: if isOwner() || (isStaff() && sameTeam(resource.data) && sameTeam(request.resource.data));
+      allow read: if isOwner() || ((isStaff() || projView()) && sameTeam(resource.data));
+      allow create: if (isStaff() && writesTeam()) || (projEdit() && sameTeam(request.resource.data));
+      allow update: if isOwner() || ((isStaff() || projEdit()) && sameTeam(resource.data) && sameTeam(request.resource.data));
       allow delete: if isOwner() || (isSenior() && sameTeam(resource.data));
     }
 
