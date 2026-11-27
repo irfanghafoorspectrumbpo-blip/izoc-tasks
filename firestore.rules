@@ -66,8 +66,9 @@ service cloud.firestore {
         || (isSenior() && sameTeam(resource.data)
             && resource.data.get('owner', false) != true
             && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['owner', 'teamId']))
-        // supervisors manage access of the Task Access members in their team
-        || (isSup() && sameTeam(resource.data) && resource.data.role == 'member'
+        // supervisors, and members given "User permissions", manage access of other Task Access members in their team
+        || ((isSup() || (isActive() && pageAcc('users') == 'edit')) && request.auth.uid != uid
+            && sameTeam(resource.data) && resource.data.role == 'member'
             && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['access']))
         || (isActive() && request.auth.uid == uid
             && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name', 'phone', 'photo']));

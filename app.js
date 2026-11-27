@@ -57,8 +57,11 @@ const teamOf = (x) => x?.teamId || HOME_TEAM;
 // Per-employee access (set by owner / supervisors in Manage access). Only applies to Task Access members;
 // Admins and Managers keep their full role access.
 const PAGE_ACCESS = [["tasks", "Pending Tasks", ["none", "view", "edit"]], ["ongoing", "Ongoing Tasks", ["none", "view", "edit"]],
-  ["completed", "Completed", ["none", "view"]], ["dashboard", "Dashboard", ["none", "view"]], ["projects", "Projects", ["none", "view", "edit"]]];
-const DEFAULT_PAGES = { tasks: "edit", ongoing: "none", completed: "view", dashboard: "view", projects: "none" };
+  ["completed", "Completed", ["none", "view"]], ["dashboard", "Dashboard", ["none", "view"]], ["projects", "Projects", ["none", "view", "edit"]],
+  ["users", "User permissions (Manage access)", ["none", "edit"]]];
+const DEFAULT_PAGES = { tasks: "edit", ongoing: "none", completed: "view", dashboard: "view", projects: "none", users: "none" };
+const ROLE_OF_DESIG = { "Senior Supervisor": "senior", "Supervisor": "supervisor", "Ecommerce Officer": "member" };
+const canManageAccess = () => isStaff() || pageAcc("users") === "edit";
 const ACC_LABEL = { none: "No access", view: "View only", edit: "Edit" };
 const pageAccOf = (u, p) => u?.access?.pages?.[p] || DEFAULT_PAGES[p] || "none";
 const pageAcc = (p) => (isStaff() ? "edit" : pageAccOf(me, p));
@@ -368,7 +371,7 @@ function startApp() {
   document.querySelectorAll(".staff-only").forEach((el) => el.classList.toggle("hidden", !isStaff()));
   document.querySelectorAll(".senior-only").forEach((el) => el.classList.toggle("hidden", !isSenior()));
   $("teamSwitch").classList.toggle("hidden", !isOwner());
-  $("openAccess").classList.toggle("hidden", !isStaff());
+  $("openAccess").classList.toggle("hidden", !canManageAccess());
   applyTabAccess();
   switchTab(firstTab());
   accessKey = JSON.stringify(me.access || {});
@@ -1099,16 +1102,15 @@ function renderTeam() {
     .sort((a, b) => ((order[desigOf(a)] ?? 3) - (order[desigOf(b)] ?? 3)) || a.name.localeCompare(b.name));
   const keepSel = (el, opts, ph) => { const v = el.value; setOptions(el, opts, ph); el.value = v; };
   keepSel($("iDesig"), DESIGNATIONS.map((d) => [d, d]), "Designation");
-  keepSel($("iRole"), ["member", "supervisor", "senior"].map((r) => [r, ROLE_LABEL[r]]), "Access");
   keepSel($("iSup"), supPool.map((x) => [x.uid, x.name]), "Managed by (supervisor)");
   $("iSup").classList.toggle("hidden", $("iDesig").value !== "Ecommerce Officer");
   $("inviteTable").querySelector("tbody").innerHTML = Object.values(invites)
     .sort((a, b) => (toDate(b.createdAt) || 0) - (toDate(a.createdAt) || 0))
-    .map((i) => `<tr><td>${esc(i.email)}</td><td>${esc(i.designation)}</td><td>${esc(ROLE_LABEL[i.role] || i.role)}</td>
+    .map((i) => `<tr><td>${esc(i.email)}</td><td>${esc(i.designation)}</td>
       <td>${esc(i.supervisorId ? userName(i.supervisorId) : "")}</td><td>${fmtDT(i.createdAt)}</td>
       <td><div class="actions"><button class="secondary small-btn" data-iact="resend" data-id="${esc(i.email)}">Resend</button>
       <button class="secondary small-btn" data-iact="cancel" data-id="${esc(i.email)}">Cancel</button></div></td></tr>`).join("")
-    || `<tr><td colspan="6" class="muted">No pending invites.</td></tr>`;
+    || `<tr><td colspan="5" class="muted">No pending invites.</td></tr>`;
   $("teamTable").querySelector("tbody").innerHTML = team.map((u) => {
     const self = u.uid === me.uid;
     const officer = desigOf(u) === "Ecommerce Officer";
@@ -1119,7 +1121,6 @@ function renderTeam() {
       <td>${ed("user", u.uid, "employeeId", u.employeeId)}</td>
       <td>${dateInl("user", u.uid, "doj", u.doj)}</td>
       <td>${sel("user", u.uid, "designation", u.designation || "", [["", "– choose –"], ...DESIGNATIONS.map((d) => [d, d])])}</td>
-      <td>${sel("user", u.uid, "role", u.role, ["member", "supervisor", "senior"].map((r) => [r, ROLE_LABEL[r]]), !self)}</td>
       <td>${self ? '<span class="muted small">—</span>' : mselBtn("mgr:" + u.uid, managersOf(u.uid))}</td>
       <td>${self ? "" : `<button class="secondary small-btn" data-uact="remove" data-id="${u.uid}">Remove access</button>`}</td>
     </tr>`;
@@ -1132,7 +1133,7 @@ async function sendInvite(email) {
 }
 $("inviteForm").onsubmit = async (e) => {
   e.preventDefault();
-  const email = $("iEmail").value.trim().toLowerCase(), designation = $("iDesig").value, role = $("iRole").value;
+  const email = $("iEmail").value.trim().toLowerCase(), designation = $("iDesig").value, role = ROLE_OF_DESIG[designation] || "member";
   const supervisorId = designation === "Ecommerce Officer" ? $("iSup").value : "";
   if (!email || !designation || !role) return;
   if (Object.values(allUsers).some((u) => String(u.email).toLowerCase() === email)) { toast("This email already has an account."); return; }
@@ -1419,8 +1420,10 @@ $("credTable").addEventListener("click", async (e) => {
 
 // ---------- manage access (owner: every team in view; supervisors: their own team) ----------
 let accUid = null;
-const accPeople = () => Object.values(users).filter((u) => u.role === "member").sort((a, b) => (a.name || "").localeCompare(b.name || ""));
+const accPeople = () => Object.values(users).filter((u) => u.uid !== me.uid && u.owner !== true && ["senior", "supervisor", "member"].includes(u.role)
+  && (isSenior() || u.role === "member")).sort((a, b) => (a.name || "").localeCompare(b.name || ""));
 function accSummary(u) {
+  if (u.role !== "member") return `${ROLE_LABEL[u.role]} · full access`;
   const pages = PAGE_ACCESS.filter(([k]) => pageAccOf(u, k) !== "none").map(([k, l]) => `${l}${pageAccOf(u, k) === "edit" ? " (edit)" : ""}`);
   const nc = Object.values(u.access?.creds || {}).filter((v) => v !== "none").length;
   return [pages.join(", ") || "No pages", `Credentials: ${nc ? nc + " client" + (nc > 1 ? "s" : "") : "none"}`].join(" · ");
@@ -1430,7 +1433,7 @@ function renderAccList() {
   $("accTable").querySelector("tbody").innerHTML = list.map((u) => `<tr><td><b>${esc(u.name)}</b><div class="small muted">${esc(u.email || "")}</div></td>
     <td>${esc(desigOf(u) || "")}</td><td class="acc-sum">${esc(accSummary(u))}</td>
     <td><button type="button" class="secondary small-btn" data-acc="${esc(u.uid)}">Edit access</button></td></tr>`).join("")
-    || `<tr><td colspan="4" class="muted">No Task Access employees in this team yet.</td></tr>`;
+    || `<tr><td colspan="4" class="muted">No employees to manage in this team yet.</td></tr>`;
 }
 $("openAccess").onclick = () => {
   $("profileMenu").classList.add("hidden");
@@ -1450,9 +1453,13 @@ $("accTable").onclick = (e) => {
     .sort((a, b) => credClient(a).localeCompare(credClient(b)) || credStore(a).localeCompare(credStore(b)));
   $("accCreds").innerHTML = ps.map((p) => `<label>${esc(credClient(p) || p.name)}${credStore(p) && credStore(p) !== credClient(p) ? ` <span class="muted">· ${esc(credStore(p))}</span>` : ""} ${accSel("cred:" + p.id, ["none", "view", "edit"], credAccOf(u, p.id))}</label>`).join("")
     || `<span class="muted small">No current projects.</span>`;
+  $("accRoleWrap").classList.toggle("hidden", !isSenior());
+  $("accRole").value = u.role; accRoleView();
   $("accCredAll").value = ""; $("accMsg").textContent = "";
   $("accList").classList.add("hidden"); $("accForm").classList.remove("hidden");
 };
+function accRoleView() { const m = $("accRole").value === "member"; $("accDetail").classList.toggle("hidden", !m); $("accFullNote").classList.toggle("hidden", m); }
+$("accRole").onchange = accRoleView;
 $("accCredAll").onchange = (e) => { if (!e.target.value) return; $("accCreds").querySelectorAll("select").forEach((s) => (s.value = e.target.value)); };
 $("accForm").onsubmit = async (e) => {
   e.preventDefault();
@@ -1465,7 +1472,9 @@ $("accForm").onsubmit = async (e) => {
   });
   $("accSave").disabled = true;
   try {
-    await updateDoc(doc(db, "users", u.uid), { access: { pages, creds: credMap } });
+    const upd = { access: { pages, creds: credMap } };
+    if (isSenior() && $("accRole").value !== u.role) upd.role = $("accRole").value;
+    await updateDoc(doc(db, "users", u.uid), upd);
     toast(`Access saved for ${u.name}`);
     $("accBack").onclick();
   } catch (err) { $("accMsg").textContent = niceErr(err); }
