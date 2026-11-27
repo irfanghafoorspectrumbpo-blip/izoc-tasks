@@ -63,6 +63,19 @@ function toast(msg) {
 function show(screen) {
   ["authScreen", "pendingScreen", "inviteScreen", "appScreen"].forEach((s) => $(s).classList.toggle("hidden", s !== screen));
 }
+// server clock: timers follow server time, not the PC clock
+let clockSkew = 0;
+const nowMs = () => Date.now() + clockSkew;
+async function syncClock() {
+  try {
+    const t0 = Date.now();
+    const r = await fetch(location.href.split("#")[0], { method: "HEAD", cache: "no-store" });
+    const t1 = Date.now(), d = Date.parse(r.headers.get("date"));
+    if (!isNaN(d)) clockSkew = d + 500 - (t0 + t1) / 2;
+  } catch (e) {}
+}
+syncClock();
+setInterval(() => { try { syncClock(); } catch (e) {} }, 600000);
 const toDate = (ts) => (ts?.toDate ? ts.toDate() : ts ? new Date(ts) : null);
 // All times in the app follow Amazon US (Pacific Time, PST/PDT)
 const TZ = "America/Los_Angeles";
@@ -78,7 +91,7 @@ function ptMs(dateStr, timeStr) { // "2026-11-20","23:59:59" Pacific -> epoch ms
 }
 const ptDayEnd = (d) => ptMs(d, "23:59:59") + 999;
 const ptDayStart = (d) => ptMs(d, "00:00:00");
-const ptToday = () => new Intl.DateTimeFormat("en-CA", { timeZone: TZ, year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
+const ptToday = () => new Intl.DateTimeFormat("en-CA", { timeZone: TZ, year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(nowMs()));
 function fmtDT(ts) {
   const d = toDate(ts); if (!d) return "";
   return d.toLocaleString("en-US", { timeZone: TZ, day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" }) + " PT";
@@ -95,12 +108,12 @@ function fmtDur(ms) {
 function workMs(t) {
   if (isOngoing(t)) return 0;
   let ms = t.workMs || 0;
-  if (t.status === "In Progress" && t.lastResumeAt) ms += Date.now() - toDate(t.lastResumeAt).getTime();
+  if (t.status === "In Progress" && t.lastResumeAt) ms += nowMs() - toDate(t.lastResumeAt).getTime();
   return ms;
 }
 function isOverdue(t) {
   if (!t.due || t.status === "Completed" || isOngoing(t)) return false;
-  return Date.now() > ptDayEnd(t.due);
+  return nowMs() > ptDayEnd(t.due);
 }
 const statusClass = (s) => "s-" + String(s).toLowerCase().replace(/\s+/g, "-");
 const userName = (uid) => allUsers[uid]?.name || users[uid]?.name || "(unknown)";
@@ -215,7 +228,7 @@ async function saveTaskField(t, field, value) {
       action = "Made one-time";
     }
   }
-  upd.history = arrayUnion({ at: Timestamp.now(), by: me.uid, action });
+  upd.history = arrayUnion({ at: Timestamp.fromMillis(nowMs()), by: me.uid, action });
   await updateDoc(doc(db, "tasks", t.id), upd);
 }
 
@@ -633,15 +646,15 @@ function timerCell(t, mine, canManage) {
   const started = og ? (logged ? `<div class="tm-start">Today: ${fmtDur(logged)} logged</div>` : "")
     : t.startedAt ? `<div class="tm-start">Started ${fmtDT(t.startedAt)}</div>` : "";
   if (t.status === "In Progress" && (t.lastResumeAt || !og)) {
-    const base = t.workMs || 0, res = t.lastResumeAt ? toDate(t.lastResumeAt).getTime() : Date.now();
+    const base = t.workMs || 0, res = t.lastResumeAt ? toDate(t.lastResumeAt).getTime() : nowMs();
     return `<div class="tm">${can ? `<div class="tm-btns"><button class="btn-pause" data-act="hold" data-id="${t.id}" title="Pause the timer (break)">❚❚ Pause</button><button class="btn-complete" data-act="complete" data-id="${t.id}">✓ Complete</button></div>` : `<span class="badge ${statusClass(t.status)}">In Progress</span>`}
-      <span class="live-timer" data-base="${base}" data-res="${res}">${clock(base + Date.now() - res)}</span>${started}</div>`;
+      <span class="live-timer" data-base="${base}" data-res="${res}">${clock(base + nowMs() - res)}</span>${started}</div>`;
   }
   const paused = t.workMs ? `<span class="live-timer paused">${clock(t.workMs)}</span>` : "";
   return `<div class="tm">${can ? `<button class="btn-start" data-act="start" data-id="${t.id}">▶ ${t.workMs ? "Resume" : "Start"}</button>` : `<span class="badge ${statusClass(t.status)}">${esc(stLabel(t.status))}</span>`}${paused}${started}</div>`;
 }
 function clock(ms) { const s = Math.max(0, Math.floor(ms / 1000)); const p = (n) => String(n).padStart(2, "0"); return `${p(Math.floor(s / 3600))}:${p(Math.floor(s / 60) % 60)}:${p(s % 60)}`; }
-function tickTimers() { document.querySelectorAll(".live-timer").forEach((el) => { el.textContent = clock(Number(el.dataset.base) + Date.now() - Number(el.dataset.res)); }); }
+function tickTimers() { document.querySelectorAll(".live-timer:not(.paused)").forEach((el) => { el.textContent = clock(Number(el.dataset.base) + nowMs() - Number(el.dataset.res)); }); }
 setInterval(tickTimers, 1000);
 
 function renderDone() {
@@ -687,7 +700,7 @@ $("taskTable").onclick = async (e) => {
       const n = prompt("Note for this task:", t.notes || "");
       if (n !== null) await updateDoc(doc(db, "tasks", t.id), {
         notes: n, updatedAt: serverTimestamp(),
-        history: arrayUnion({ at: Timestamp.now(), by: me.uid, action: "Note updated" })
+        history: arrayUnion({ at: Timestamp.fromMillis(nowMs()), by: me.uid, action: "Note updated" })
       });
     }
     if (act === "delete" && confirm(`Delete "${t.title}"? This can't be undone.`)) {
@@ -697,7 +710,7 @@ $("taskTable").onclick = async (e) => {
 };
 
 async function changeStatus(t, status) {
-  const now = Timestamp.now();
+  const now = Timestamp.fromMillis(nowMs());
   if (isOngoing(t) && status === "Completed") {
     // ongoing task: log this session's time for today (Pacific) and stay on the list
     let ms = t.workMs || 0;
@@ -764,7 +777,7 @@ document.addEventListener("click", (e) => {
       if (ids.length === cur.length && ids.every((x) => cur.includes(x))) { draw(cur); return; }
       try {
         await updateDoc(doc(db, "tasks", t.id), { ...assigneeFields(ids, t.assignedById), updatedAt: serverTimestamp(),
-          history: arrayUnion({ at: Timestamp.now(), by: me.uid, action: `Assigned to ${ids.map(userName).join(", ")}` }) });
+          history: arrayUnion({ at: Timestamp.fromMillis(nowMs()), by: me.uid, action: `Assigned to ${ids.map(userName).join(", ")}` }) });
         toast("Assignees updated");
       } catch (err) { draw(cur); toast(niceErr(err)); }
     });
@@ -820,14 +833,14 @@ $("taskForm").onsubmit = async (e) => {
   try {
     if (old) {
       const same = people.length === assigneesOf(old).length && people.every((x) => assigneesOf(old).includes(x));
-      data.history = arrayUnion({ at: Timestamp.now(), by: me.uid, action: same ? "Edited" : `Edited · assigned to ${names}` });
+      data.history = arrayUnion({ at: Timestamp.fromMillis(nowMs()), by: me.uid, action: same ? "Edited" : `Edited · assigned to ${names}` });
       await updateDoc(doc(db, "tasks", editingTaskId), data);
       toast("Task updated");
     } else {
       await addDoc(collection(db, "tasks"), {
         ...data, teamId: viewTeam, status: "Not Started", assignedById: me.uid, assignedAt: serverTimestamp(),
         startedAt: null, completedAt: null, workMs: 0, lastResumeAt: null,
-        history: [{ at: Timestamp.now(), by: me.uid, action: `Assigned to ${names}` }]
+        history: [{ at: Timestamp.fromMillis(nowMs()), by: me.uid, action: `Assigned to ${names}` }]
       });
       toast(people.length > 1 ? `Task assigned to ${names}` : "Task assigned");
     }
@@ -839,7 +852,7 @@ $("taskForm").onsubmit = async (e) => {
 function renderDashboard() {
   if (!me) return;
   const all = Object.values(tasks);
-  const weekAgo = Date.now() - 7 * 86400000;
+  const weekAgo = nowMs() - 7 * 86400000;
   const done7 = all.filter((t) => t.status === "Completed" && toDate(t.completedAt)?.getTime() > weekAgo);
   const doneAll = all.filter((t) => t.status === "Completed");
   const avg = doneAll.length ? doneAll.reduce((s, t) => s + workMs(t), 0) / doneAll.length : 0;
