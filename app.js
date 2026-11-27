@@ -1349,6 +1349,18 @@ function credCell(pid, r, f, can, show) {
   const open = f === "link" && safeUrl(v) ? `<a class="cr-link" href="${esc(safeUrl(v))}" target="_blank" rel="noopener" title="Open">↗</a>` : "";
   return `<div class="cr-cell"><input class="cr-in" type="${type}" autocomplete="off" data-f="${f}" value="${esc(v)}" placeholder="${f === "link" ? "https://" : ""}" />${copy}${open}</div>`;
 }
+// Same client + same store across several projects shows as one block.
+const credKey = (p) => clientKey(credClient(p)) + "|" + clientKey(credStore(p));
+function credGroups(ps) {
+  const g = new Map();
+  ps.forEach((p) => { const k = credKey(p); if (!g.has(k)) g.set(k, []); g.get(k).push(p); });
+  return [...g.entries()].map(([key, list]) => ({ key, list, store: credStore(list[0]), client: credClient(list[0]) }));
+}
+function groupRows(grp) {
+  return grp.list.flatMap((p) => Object.values(creds[p.id] || {}).map((r) => ({ ...r, pid: p.id })))
+    .sort((a, b) => (toDate(a.createdAt)?.getTime() || 0) - (toDate(b.createdAt)?.getTime() || 0));
+}
+const groupEditPid = (grp) => grp.list.find((p) => credAcc(p.id) === "edit")?.id || "";
 function renderCreds() {
   if (!me || currentTab !== "creds") return;
   if (credFocused()) { credNeedRender = true; return; }
@@ -1357,24 +1369,27 @@ function renderCreds() {
   const q = $("credSearch").value.trim().toLowerCase();
   const head = $("credTable").querySelector("thead").outerHTML;
   const blocks = [];
-  credProjects().forEach((p) => {
-    const can = credAcc(p.id) === "edit";
-    const rows = Object.values(creds[p.id] || {}).sort((a, b) => (toDate(a.createdAt)?.getTime() || 0) - (toDate(b.createdAt)?.getTime() || 0));
-    const store = credStore(p), client = credClient(p);
+  credGroups(credProjects()).forEach((grp) => {
+    const editPid = groupEditPid(grp), can = !!editPid;
+    const rows = groupRows(grp);
+    const { store, client } = grp;
     let shown = rows;
     if (q) {
       const top = (store + " " + client).toLowerCase().includes(q);
       shown = top ? rows : rows.filter((r) => [r.platform, r.username, r.sheetName].join(" ").toLowerCase().includes(q));
       if (!top && !shown.length) return;
     }
-    const drafts = can && !q ? Math.max(credDrafts[p.id] || 0, rows.length ? 0 : 1) : 0;
-    const trs = [...shown.map((r) => ({ r, id: r.id })), ...Array.from({ length: drafts }, () => ({ r: null, id: "" }))];
+    const drafts = can && !q ? Math.max(credDrafts[grp.key] || 0, rows.length ? 0 : 1) : 0;
+    const trs = [...shown.map((r) => ({ r, id: r.id, pid: r.pid })), ...Array.from({ length: drafts }, () => ({ r: null, id: "", pid: editPid }))];
     const span = trs.length + (can ? 1 : 0) || 1;
     const lead = `<td class="cr-store" rowspan="${span}">${esc(store)}</td><td class="cr-client" rowspan="${span}">${esc(client)}</td>`;
-    const body = trs.map((x, i) => `<tr data-pid="${esc(p.id)}" data-cid="${esc(x.id)}">${i === 0 ? lead : ""}
-      ${CRED_FIELDS.map((f) => `<td>${credCell(p.id, x.r, f, can, show)}</td>`).join("")}
-      <td>${can && x.id ? `<button type="button" class="cr-del" data-del="1" title="Delete row">✕</button>` : ""}</td></tr>`).join("");
-    const add = can ? `<tr class="cr-add-row">${trs.length ? "" : lead}<td colspan="8"><button type="button" class="secondary small-btn cr-add" data-add="${esc(p.id)}">+ Add</button></td></tr>` : "";
+    const body = trs.map((x, i) => {
+      const rowCan = can && (!x.id || credAcc(x.pid) === "edit");
+      return `<tr data-pid="${esc(x.pid)}" data-cid="${esc(x.id)}" data-grp="${esc(grp.key)}">${i === 0 ? lead : ""}
+      ${CRED_FIELDS.map((f) => `<td>${credCell(x.pid, x.r, f, rowCan, show)}</td>`).join("")}
+      <td>${rowCan && x.id ? `<button type="button" class="cr-del" data-del="1" title="Delete row">✕</button>` : ""}</td></tr>`;
+    }).join("");
+    const add = can ? `<tr class="cr-add-row">${trs.length ? "" : lead}<td colspan="8"><div class="actions"><button type="button" class="secondary small-btn cr-add" data-add="${esc(grp.key)}">+ Add</button>${trs.length > 1 || (trs.length === 1 && trs[0].id) ? `<button type="button" class="secondary small-btn cr-add" data-rmlast="${esc(grp.key)}">− Remove last</button>` : ""}</div></td></tr>` : "";
     blocks.push(`<tbody>${body || `<tr>${lead}<td colspan="8" class="muted small">No logins yet.</td></tr>`}${add}</tbody>`);
   });
   $("credTable").innerHTML = head + blocks.join("");
@@ -1396,7 +1411,7 @@ $("credTable").addEventListener("change", async (e) => {
         const data = { teamId: teamOf(projects[pid]), createdAt: Timestamp.fromMillis(nowMs()), createdBy: me.uid, updatedAt: serverTimestamp(), updatedBy: me.uid };
         tr.querySelectorAll(".cr-in").forEach((i) => (data[i.dataset.f] = i.value.trim().slice(0, 2000)));
         tr._create = addDoc(collection(db, "projects", pid, "creds"), data);
-        if (credDrafts[pid]) credDrafts[pid]--;
+        if (credDrafts[tr.dataset.grp]) credDrafts[tr.dataset.grp]--;
         tr.dataset.cid = (await tr._create).id;
       } else { tr.dataset.cid = (await tr._create).id; await updateDoc(doc(db, "projects", pid, "creds", tr.dataset.cid), { [inp.dataset.f]: val, updatedAt: serverTimestamp(), updatedBy: me.uid }); }
     } else {
@@ -1409,7 +1424,19 @@ $("credTable").addEventListener("click", async (e) => {
   const c = e.target.closest("[data-copy]");
   if (c) { try { await navigator.clipboard.writeText(c.dataset.copy); toast("Copied"); } catch { toast("Copy failed"); } return; }
   const a = e.target.closest("[data-add]");
-  if (a) { const pid = a.dataset.add; const n = Object.keys(creds[pid] || {}).length; credDrafts[pid] = Math.max(credDrafts[pid] || 0, n ? 0 : 1) + 1; renderCreds(); return; }
+  const grpOf = (k) => credGroups(credProjects()).find((g) => g.key === k);
+  if (a) { const k = a.dataset.add, g = grpOf(k); if (!g) return; const n = groupRows(g).length; credDrafts[k] = Math.max(credDrafts[k] || 0, n ? 0 : 1) + 1; renderCreds(); return; }
+  const rl = e.target.closest("[data-rmlast]");
+  if (rl) {
+    const k = rl.dataset.rmlast, g = grpOf(k); if (!g) return;
+    const rows = groupRows(g), base = rows.length ? 0 : 1;
+    if ((credDrafts[k] || 0) > base) { credDrafts[k]--; renderCreds(); return; }
+    const last = [...rows].reverse().find((r) => credAcc(r.pid) === "edit"); if (!last) return;
+    const filled = CRED_FIELDS.some((f) => String(last[f] || "").trim());
+    if (filled && !confirm(`Remove the last row${last.platform ? ` (${last.platform})` : ""}?`)) return;
+    try { await deleteDoc(doc(db, "projects", last.pid, "creds", last.id)); toast("Row removed"); } catch (err) { toast(niceErr(err)); }
+    return;
+  }
   const d = e.target.closest("[data-del]");
   if (d) {
     const tr = d.closest("tr");
@@ -1425,7 +1452,7 @@ const accPeople = () => Object.values(users).filter((u) => u.uid !== me.uid && u
 function accSummary(u) {
   if (u.role !== "member") return `${ROLE_LABEL[u.role]} · full access`;
   const pages = PAGE_ACCESS.filter(([k]) => pageAccOf(u, k) !== "none").map(([k, l]) => `${l}${pageAccOf(u, k) === "edit" ? " (edit)" : ""}`);
-  const nc = Object.values(u.access?.creds || {}).filter((v) => v !== "none").length;
+  const nc = new Set(Object.values(projects).filter((p) => credAccOf(u, p.id) !== "none").map(credKey)).size;
   return [pages.join(", ") || "No pages", `Credentials: ${nc ? nc + " client" + (nc > 1 ? "s" : "") : "none"}`].join(" · ");
 }
 function renderAccList() {
@@ -1451,7 +1478,11 @@ $("accTable").onclick = (e) => {
   $("accPages").innerHTML = PAGE_ACCESS.map(([k, l, opts]) => `<label>${l} ${accSel("page:" + k, opts, pageAccOf(u, k))}</label>`).join("");
   const ps = Object.values(projects).filter((p) => p.active !== false)
     .sort((a, b) => credClient(a).localeCompare(credClient(b)) || credStore(a).localeCompare(credStore(b)));
-  $("accCreds").innerHTML = ps.map((p) => `<label>${esc(credClient(p) || p.name)}${credStore(p) && credStore(p) !== credClient(p) ? ` <span class="muted">· ${esc(credStore(p))}</span>` : ""} ${accSel("cred:" + p.id, ["none", "view", "edit"], credAccOf(u, p.id))}</label>`).join("")
+  const rank = { none: 0, view: 1, edit: 2 };
+  $("accCreds").innerHTML = credGroups(ps).map((g) => {
+    const cur = g.list.map((p) => credAccOf(u, p.id)).sort((a, b) => rank[b] - rank[a])[0];
+    return `<label>${esc(g.client || g.list[0].name)}${g.store && g.store !== g.client ? ` <span class="muted">· ${esc(g.store)}</span>` : ""} ${accSel("cred:" + g.list.map((p) => p.id).join(","), ["none", "view", "edit"], cur)}</label>`;
+  }).join("")
     || `<span class="muted small">No current projects.</span>`;
   $("accRoleWrap").classList.toggle("hidden", !isSenior());
   $("accRole").value = u.role; accRoleView();
@@ -1468,7 +1499,7 @@ $("accForm").onsubmit = async (e) => {
   $("accForm").querySelectorAll("select[data-acc-key]").forEach((s) => {
     const [kind, key] = s.dataset.accKey.split(/:(.+)/);
     if (kind === "page") pages[key] = s.value;
-    if (kind === "cred") { if (s.value === "none") delete credMap[key]; else credMap[key] = s.value; }
+    if (kind === "cred") key.split(",").forEach((pid) => { if (s.value === "none") delete credMap[pid]; else credMap[pid] = s.value; });
   });
   $("accSave").disabled = true;
   try {
