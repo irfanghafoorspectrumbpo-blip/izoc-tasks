@@ -1514,14 +1514,9 @@ $("accForm").onsubmit = async (e) => {
   } catch (err) { $("accMsg").textContent = niceErr(err); }
   $("accSave").disabled = false;
 };
+
+
 // ===== Generate OTP (TOTP, RFC 6238; computed in the browser, secret never saved) =====
-(function otpMount() {
-  const st = document.createElement("style");
-  st.textContent = "\n/* Generate OTP */\n.otp-box { padding: 14px 18px 8px; margin-bottom: 14px; border-radius: 16px; }\n.otp-row { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }\n.otp-title { margin: 0; font-size: 17px; white-space: nowrap; }\n#otpSecret { flex: 1; min-width: 220px; font-family: ui-monospace, Menlo, Consolas, monospace; }\n.otp-out { display: flex; align-items: center; gap: 12px; min-width: 190px; padding: 8px 14px; border-radius: 10px; border: 1.5px solid var(--brand); background: #f5f3ff; }\n#otpCode { font-size: 22px; font-weight: 700; letter-spacing: 2px; color: var(--ink); font-family: ui-monospace, Menlo, Consolas, monospace; }\n.otp-left { font-size: 13px; color: var(--amber); font-weight: 600; }\n.otp-copy { background: var(--ink) !important; }\n.otp-hint { margin: 6px 0 0; }\n";
-  document.head.appendChild(st);
-  const pane = $("tab-creds");
-  pane.insertAdjacentHTML("afterbegin", "<div class=\"otp-box glass\">\n        <div class=\"otp-row\">\n          <h3 class=\"otp-title\">Generate OTP</h3>\n          <input id=\"otpSecret\" type=\"text\" name=\"otp-sec-x\" autocomplete=\"off\" spellcheck=\"false\" data-lpignore=\"true\" data-form-type=\"other\" placeholder=\"Paste 2FA secret, e.g. BK5V TVQ7 D2RB...\" />\n          <button type=\"button\" id=\"otpSubmit\">Submit</button>\n          <div class=\"otp-out\"><span id=\"otpCode\">\u2014 \u2014 \u2014</span><span id=\"otpLeft\" class=\"otp-left\"></span></div>\n          <button type=\"button\" id=\"otpCopy\" class=\"otp-copy\">Copy</button>\n        </div>\n        <p class=\"muted small otp-hint\">The OTP refreshes every 30 seconds. The secret is not saved anywhere.</p>\n      </div>");
-})();
 let otpKey = null, otpTimer = null;
 function b32Bytes(str) {
   const A = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
