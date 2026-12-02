@@ -1514,3 +1514,47 @@ $("accForm").onsubmit = async (e) => {
   } catch (err) { $("accMsg").textContent = niceErr(err); }
   $("accSave").disabled = false;
 };
+// ===== Generate OTP (TOTP, RFC 6238; computed in the browser, secret never saved) =====
+(function otpMount() {
+  const st = document.createElement("style");
+  st.textContent = "\n/* Generate OTP */\n.otp-box { padding: 14px 18px 8px; margin-bottom: 14px; border-radius: 16px; }\n.otp-row { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }\n.otp-title { margin: 0; font-size: 17px; white-space: nowrap; }\n#otpSecret { flex: 1; min-width: 220px; font-family: ui-monospace, Menlo, Consolas, monospace; }\n.otp-out { display: flex; align-items: center; gap: 12px; min-width: 190px; padding: 8px 14px; border-radius: 10px; border: 1.5px solid var(--brand); background: #f5f3ff; }\n#otpCode { font-size: 22px; font-weight: 700; letter-spacing: 2px; color: var(--ink); font-family: ui-monospace, Menlo, Consolas, monospace; }\n.otp-left { font-size: 13px; color: var(--amber); font-weight: 600; }\n.otp-copy { background: var(--ink) !important; }\n.otp-hint { margin: 6px 0 0; }\n";
+  document.head.appendChild(st);
+  const pane = $("tab-creds");
+  pane.insertAdjacentHTML("afterbegin", "<div class=\"otp-box glass\">\n        <div class=\"otp-row\">\n          <h3 class=\"otp-title\">Generate OTP</h3>\n          <input id=\"otpSecret\" type=\"text\" name=\"otp-sec-x\" autocomplete=\"off\" spellcheck=\"false\" data-lpignore=\"true\" data-form-type=\"other\" placeholder=\"Paste 2FA secret, e.g. BK5V TVQ7 D2RB...\" />\n          <button type=\"button\" id=\"otpSubmit\">Submit</button>\n          <div class=\"otp-out\"><span id=\"otpCode\">\u2014 \u2014 \u2014</span><span id=\"otpLeft\" class=\"otp-left\"></span></div>\n          <button type=\"button\" id=\"otpCopy\" class=\"otp-copy\">Copy</button>\n        </div>\n        <p class=\"muted small otp-hint\">The OTP refreshes every 30 seconds. The secret is not saved anywhere.</p>\n      </div>");
+})();
+let otpKey = null, otpTimer = null;
+function b32Bytes(str) {
+  const A = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
+  const clean = str.toUpperCase().replace(/[\s-]/g, "").replace(/=+$/, "");
+  if (!clean || /[^A-Z2-7]/.test(clean)) return null;
+  let bits = 0, val = 0; const out = [];
+  for (const ch of clean) { val = (val << 5) | A.indexOf(ch); bits += 5; if (bits >= 8) { out.push((val >>> (bits - 8)) & 255); bits -= 8; } }
+  return out.length ? new Uint8Array(out) : null;
+}
+async function otpTick() {
+  if (!otpKey) return;
+  const now = Math.floor(nowMs() / 1000), step = Math.floor(now / 30);
+  const msg = new ArrayBuffer(8); const v = new DataView(msg);
+  v.setUint32(0, Math.floor(step / 4294967296)); v.setUint32(4, step >>> 0);
+  const h = new Uint8Array(await crypto.subtle.sign("HMAC", otpKey, msg));
+  const o = h[h.length - 1] & 15;
+  const n = (((h[o] & 127) << 24) | (h[o + 1] << 16) | (h[o + 2] << 8) | h[o + 3]) % 1000000;
+  const c = String(n).padStart(6, "0");
+  $("otpCode").textContent = c.slice(0, 3) + " " + c.slice(3);
+  $("otpCode").dataset.v = c;
+  $("otpLeft").textContent = (30 - (now % 30)) + "s";
+}
+async function otpStart() {
+  const bytes = b32Bytes($("otpSecret").value);
+  clearInterval(otpTimer); otpKey = null; $("otpLeft").textContent = ""; $("otpCode").dataset.v = "";
+  if (!bytes) { $("otpCode").textContent = "— — —"; toast("Invalid 2FA secret"); return; }
+  try { otpKey = await crypto.subtle.importKey("raw", bytes, { name: "HMAC", hash: "SHA-1" }, false, ["sign"]); }
+  catch (e) { toast("Could not generate OTP"); return; }
+  await otpTick(); otpTimer = setInterval(otpTick, 1000);
+}
+$("otpSubmit").onclick = otpStart;
+$("otpSecret").addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); otpStart(); } });
+$("otpCopy").onclick = async () => {
+  const c = $("otpCode").dataset.v; if (!c) { toast("Generate an OTP first"); return; }
+  try { await navigator.clipboard.writeText(c); toast("OTP copied"); } catch (e) { toast("Copy failed"); }
+};
