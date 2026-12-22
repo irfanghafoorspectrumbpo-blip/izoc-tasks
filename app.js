@@ -1756,3 +1756,53 @@ th, td { padding:8px 6px; }
 `;
   document.head.appendChild(st);
 })();
+
+// ===== V2.2 TRUE GLASS + 80% SCALE (part of V2 design; delete with the V2 blocks to go back) =====
+(function v22Mount() {
+  const st = document.createElement("style"); st.id = "v22css";
+  st.textContent = `
+@media (min-width: 901px) {
+  html { zoom:.8; }
+  #appScreen { min-height:calc(125vh - 28px) !important; }
+  .topbar { height:calc(125vh - 28px); bottom:auto !important; }
+}
+.glass { background:linear-gradient(145deg,rgba(255,255,255,.34),rgba(255,255,255,.16)) !important; border:1px solid rgba(255,255,255,.42) !important;
+  backdrop-filter:blur(24px) saturate(160%); -webkit-backdrop-filter:blur(24px) saturate(160%);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.55), inset 0 -1px 0 rgba(255,255,255,.08), 0 18px 40px -18px rgba(10,0,40,.6) !important; }
+th { background:rgba(255,255,255,.16) !important; color:#f3edff !important; }
+th, td { border-bottom-color:rgba(255,255,255,.16) !important; }
+td { color:#ffffff; }
+td .muted, td .small, .tm-start, td.title-cell .desc, .client-id { color:rgba(240,234,255,.78) !important; }
+tr.overdue td { background:rgba(255,70,110,.16) !important; }
+tr.ongoing td { background:rgba(170,120,255,.14) !important; }
+tbody tr:hover { background:rgba(255,255,255,.10) !important; }
+td a, .cr-link, .cred-table td.cr-client { color:#e9d5ff !important; }
+.cred-table td.cr-store, .cred-table td.cr-client { background:rgba(255,255,255,.10) !important; color:#fff !important; }
+.cr-in { color:#fff; } .cr-in:hover, .cr-in:focus { background:rgba(255,255,255,.14) !important; }
+.cr-copy, .cr-del { color:rgba(240,234,255,.75); }
+select.inl:not([data-st]), input.inl { color:#fff; }
+select.inl option, select option { color:#1a1240; background:#fff; }
+tr:hover select.inl:not([data-st]), tr:hover input.inl, select.inl:focus, input.inl:focus { background-color:rgba(255,255,255,.14) !important; border-color:rgba(255,255,255,.3) !important; }
+input[type=date]::-webkit-calendar-picker-indicator { filter:invert(1); }
+.toolbar input, .toolbar select, .search-bar input, #otpSecret, .otp-box input { background:rgba(255,255,255,.14) !important; color:#fff !important; border:1px solid rgba(255,255,255,.28) !important; box-shadow:none !important; }
+.toolbar input::placeholder, .search-bar input::placeholder, #otpSecret::placeholder { color:rgba(240,234,255,.6); }
+.toolbar label, .toolbar .small { color:rgba(240,234,255,.85) !important; }
+.otp-title, .otp-hint { color:#fff !important; } .otp-out { background:rgba(255,255,255,.16) !important; border-color:rgba(255,255,255,.45) !important; } #otpCode { color:#fff !important; }
+.msel-btn { background:rgba(255,255,255,.16); color:#fff; border-color:rgba(255,255,255,.3); }
+button.secondary { background:rgba(255,255,255,.18) !important; color:#fff !important; border:1px solid rgba(255,255,255,.35) !important; box-shadow:inset 0 1px 0 rgba(255,255,255,.4), 0 6px 14px -8px rgba(0,0,0,.5) !important; }
+.card .num { background:none !important; -webkit-text-fill-color:#fff; color:#fff !important; }
+.card .lbl, .v2-chart .sub, .v2-leg, .v2-col { color:rgba(240,234,255,.82) !important; }
+.v2-chart h4, .v2-col b, .card h3 { color:#fff !important; }
+.v2-donut div { background:rgba(30,16,80,.55) !important; color:#fff; backdrop-filter:blur(10px); }
+.v2-bars { border-bottom-color:rgba(255,255,255,.2) !important; }
+.client-head { background:rgba(255,255,255,.12) !important; color:#fff; }
+.total-row td { background:rgba(255,255,255,.14) !important; }
+.rev-card, .rev-card .who, .rev-card .amt { color:#fff; } .rev-card .sub, .bar-legend { color:rgba(240,234,255,.8) !important; }
+.list li { color:#fff; }
+.empty { color:rgba(240,234,255,.85) !important; }
+.tm .live-timer, .live-timer { color:#ffe066 !important; } .tm .live-timer.paused { color:rgba(240,234,255,.7) !important; }
+dialog.glass, dialog { background:linear-gradient(145deg,#ffffff,#f6f2ff) !important; }
+dialog td { color:#1a1240; } dialog th { color:#6b6489 !important; background:#f1edfb !important; } dialog button.secondary { color:#1a1240 !important; background:#f1edfb !important; border-color:#d6cdef !important; }
+`;
+  document.head.appendChild(st);
+})();
