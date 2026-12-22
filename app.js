@@ -1553,3 +1553,147 @@ $("otpCopy").onclick = async () => {
   const c = $("otpCode").dataset.v; if (!c) { toast("Generate an OTP first"); return; }
   try { await navigator.clipboard.writeText(c); toast("OTP copied"); } catch (e) { toast("Copy failed"); }
 };
+// ===== V2 DESIGN (indigo / violet). To go back to the old look, delete from here to the end. =====
+const V2_CSS = `
+:root { --brand:#7c22e6; --brand2:#a21caf; --green:#16a34a; --red:#e11d48; --ink:#1a1240; --muted:#6b6489; --line:rgba(26,18,64,.10);
+  --shadow:0 1px 0 #fff inset, 0 14px 32px -14px rgba(30,10,70,.35), 0 4px 10px -6px rgba(30,10,70,.2); }
+body { background: radial-gradient(1100px 800px at 85% 60%, rgba(160,32,240,.75) 0%, transparent 60%),
+  radial-gradient(900px 600px at 0% 0%, #1a1450 0%, transparent 65%), linear-gradient(120deg,#1b1250 0%,#3b0d8f 45%,#7a10d8 80%,#5a0db0 100%);
+  background-attachment: fixed; }
+.bg-orbs span:nth-child(1) { background:#4c1d95; } .bg-orbs span:nth-child(2) { background:#a21caf; } .bg-orbs span:nth-child(3) { background:#1e1b4b; }
+a { color:#6d18d6; }
+button { background:linear-gradient(180deg,#9b4dff,#6d18d6); box-shadow:0 1px 0 rgba(255,255,255,.3) inset,0 3px 0 #4a0f9e,0 8px 16px -6px rgba(124,34,230,.55); }
+button.secondary { background:linear-gradient(180deg,#fff,#f1edfb); color:var(--ink); box-shadow:0 1px 0 #fff inset,0 3px 0 #d6cdef,0 8px 14px -8px rgba(30,10,70,.3); }
+button.danger { background:linear-gradient(180deg,#fb7185,#e11d48); box-shadow:0 1px 0 rgba(255,255,255,.3) inset,0 3px 0 #9f1239; }
+input:focus, select:focus, textarea:focus { outline:2px solid rgba(124,34,230,.55); }
+.toast { background:#1e1b4b; border:1px solid #9b4dff; box-shadow:0 12px 30px -8px rgba(0,0,0,.6); }
+.card::before { background:linear-gradient(90deg,#1e1b6b,#7c22e6 55%,#c026d3); }
+.card.red::before { background:linear-gradient(90deg,#fb7185,#e11d48); } .card.green::before { background:linear-gradient(90deg,#4ade80,#16a34a); }
+.card .num { background:linear-gradient(90deg,#6d18d6,#1e1b6b); -webkit-background-clip:text; background-clip:text; color:transparent; }
+.card:hover { transform:translateY(-5px); box-shadow:0 1px 0 #fff inset,0 22px 40px -14px rgba(30,10,70,.45); }
+th { background:#f1edfb; }
+tbody tr:hover { background:rgba(124,34,230,.06); }
+tr.overdue td { background:#fff1f3; } tr.overdue td:first-child { box-shadow:4px 0 0 #e11d48 inset; }
+tr.ongoing td { background:#f7f3ff; } tr.ongoing td:first-child { box-shadow:4px 0 0 #7c22e6 inset; }
+.s-ongoing { background:linear-gradient(180deg,#a78bfa,#6d18d6); } .est, select.inl[data-og="1"] { color:#6d18d6; }
+.pen { color:#6d18d6; background:rgba(124,34,230,.10); } .pen:hover { background:linear-gradient(180deg,#9b4dff,#6d18d6); }
+.ed-input { border-color:rgba(124,34,230,.5) !important; }
+.menu-item:hover { background:rgba(124,34,230,.12); }
+.msel-more { background:#efe6ff; color:#6d18d6; } .msel-item:hover { background:#f5f0ff; } .msel-item input { accent-color:#7c22e6; } .msel-caret { color:#7c22e6; }
+.file-btn { background:linear-gradient(180deg,#9b4dff,#6d18d6); box-shadow:0 3px 0 #4a0f9e; } .pf-pass summary { color:#6d18d6; }
+.total-row td { background:#f1eaff; }
+.client-head { background:linear-gradient(90deg,rgba(124,34,230,.22),rgba(192,38,211,.10)); }
+.cred-table tbody { border-top-color:#1e1b6b; } .cred-table td.cr-client, .cr-link { color:#6d18d6; }
+.cr-copy:hover { background:rgba(124,34,230,.12); color:#6d18d6; }
+.otp-out { border-color:#7c22e6; background:#f5f0ff; } .otp-copy { background:#1e1b6b !important; box-shadow:0 3px 0 #0b0930 !important; }
+dialog { background:linear-gradient(145deg,#fff,#f6f2ff); }
+.avatar { background:linear-gradient(145deg,#9b4dff,#1e1b6b); }
+.avatar.xl { box-shadow:0 10px 24px -8px rgba(124,34,230,.6); }
+
+/* fit at 100% zoom: no sideways scrolling */
+th, td { white-space:normal; padding:9px 8px; font-size:12.5px; }
+th { font-size:10.5px; letter-spacing:.04em; }
+td { overflow-wrap:anywhere; }
+.cred-table td.cr-store, .cred-table td.cr-client, td.title-cell, td.client-cell { overflow-wrap:normal; }
+.cred-table td.cr-client { min-width:100px; }
+td.title-cell { min-width:150px; }
+td input, td select { min-width:0; max-width:100%; }
+.cr-in { min-width:0; } .ed-input { min-width:90px; } textarea.ed-input { min-width:160px; }
+.msel-btn { max-width:140px; }
+td input[type=date] { width:132px; padding-left:6px; padding-right:4px; }
+.actions { gap:4px; } .actions button, .tm-btns button { white-space:nowrap; } .actions .small-btn { padding:4px 8px; font-size:11.5px; }
+.tm-start { white-space:normal; }
+.tm-btns .btn-complete, .tm-btns .btn-pause { min-width:0; }
+.cards { grid-template-columns:repeat(auto-fit,minmax(160px,1fr)); }
+.rev-grid { grid-template-columns:repeat(auto-fit,minmax(260px,1fr)); }
+
+@media (min-width: 901px) {
+  #appScreen { margin:14px 14px 14px 266px; min-height:calc(100vh - 28px); border-radius:24px; padding:6px 4px 10px;
+    background:linear-gradient(160deg,rgba(250,248,255,.97),rgba(238,232,252,.95)); box-shadow:0 30px 70px -20px rgba(0,0,0,.6); }
+  .topbar { position:fixed; top:14px; left:14px; bottom:14px; width:236px; margin:0; padding:18px 12px 14px; border-radius:22px; z-index:30;
+    flex-direction:column; align-items:stretch; flex-wrap:nowrap; gap:12px; color:#ece6ff;
+    background:linear-gradient(180deg,rgba(20,14,60,.88),rgba(45,12,110,.82)); border:1px solid rgba(255,255,255,.08); box-shadow:0 20px 50px -10px rgba(0,0,0,.7); }
+  .topbar .brand { color:#fff; font-size:17px; padding:0 6px 10px; border-bottom:1px solid rgba(255,255,255,.08); }
+  #tabs { flex-direction:column; flex:1; gap:4px; flex-wrap:nowrap; overflow-y:auto; }
+  #tabs::before { content:"MENU"; font-size:10px; letter-spacing:.12em; color:rgba(236,230,255,.45); padding:4px 10px; }
+  .tab { text-align:left; color:rgba(236,230,255,.78); padding:10px 12px; border-radius:11px; font-size:13.5px; position:relative; }
+  .tab:hover { color:#fff; background:rgba(255,255,255,.07); }
+  .tab.active { color:#fff; background:linear-gradient(90deg,rgba(155,77,255,.9),rgba(109,24,214,.6)); box-shadow:0 8px 18px -8px rgba(124,34,230,.7); }
+  .tab.active::before { content:""; position:absolute; left:-12px; top:8px; bottom:8px; width:4px; border-radius:0 4px 4px 0; background:#e879f9; }
+  .team-switch select { width:100%; min-width:0; background:rgba(255,255,255,.08); color:#fff; border:1px solid rgba(255,255,255,.14); box-shadow:none; }
+  .team-switch select option { color:#1a1240; }
+  .profile-wrap { border-top:1px solid rgba(255,255,255,.08); padding-top:12px; }
+  .avatar-btn { width:100%; background:rgba(255,255,255,.07); color:#fff; border:1px solid rgba(255,255,255,.12); box-shadow:none; border-radius:14px; }
+  .avatar-btn .who-txt small, .caret { color:rgba(236,230,255,.6); } .caret { margin-left:auto; }
+  .menu { top:auto; bottom:calc(100% + 8px); left:0; right:auto; width:100%; }
+  .toolbar { margin:10px 14px 0; }
+  .tabpane { padding:12px 14px 30px; }
+}
+#v2Title { display:flex; align-items:center; justify-content:space-between; gap:10px; margin:14px 18px 2px; }
+#v2Title h2 { margin:0; font-size:22px; color:#1a1240; }
+#v2Title small { color:var(--muted); font-size:12px; }
+.v2-hello { margin:2px 0 14px; } .v2-hello h2 { margin:0; font-size:22px; } .v2-hello p { margin:3px 0 0; color:var(--muted); font-size:12.5px; }
+.v2-charts { display:grid; grid-template-columns:2fr 1fr; gap:14px; margin-bottom:14px; }
+.v2-chart { border-radius:18px; padding:16px; }
+.v2-chart h4 { margin:0; font-size:13.5px; } .v2-chart .sub { font-size:11.5px; color:var(--muted); }
+.v2-bars { display:flex; align-items:flex-end; gap:14px; height:150px; margin-top:10px; padding:0 6px; border-bottom:1px solid var(--line); }
+.v2-col { flex:1; display:flex; flex-direction:column; align-items:center; gap:5px; font-size:10.5px; color:var(--muted); }
+.v2-col b { color:var(--ink); font-size:11px; }
+.v2-col i { display:block; width:100%; max-width:38px; min-height:3px; border-radius:8px 8px 3px 3px; background:linear-gradient(180deg,#9b4dff,#6d18d6); }
+.v2-col.today i { background:linear-gradient(180deg,#1e1b6b,#9b4dff); }
+.v2-donut { width:128px; height:128px; border-radius:50%; margin:10px auto; display:grid; place-items:center; }
+.v2-donut div { width:84px; height:84px; border-radius:50%; background:#fff; display:grid; place-items:center; text-align:center; font-weight:700; font-size:20px; line-height:1.1; }
+.v2-donut small { display:block; font-size:10px; color:var(--muted); font-weight:500; }
+.v2-leg { display:grid; grid-template-columns:1fr 1fr; gap:4px 10px; font-size:11.5px; color:#3d3560; }
+.v2-leg span::before { content:""; display:inline-block; width:8px; height:8px; border-radius:50%; margin-right:6px; background:var(--c); }
+@media (max-width: 900px) { .v2-charts { grid-template-columns:1fr; } #v2Title { display:none; } }
+`;
+(function v2Mount() {
+  const st = document.createElement("style"); st.id = "v2css"; st.textContent = V2_CSS; document.head.appendChild(st);
+  const t = document.createElement("div"); t.id = "v2Title"; t.innerHTML = `<h2></h2><small></small>`;
+  const hdr = document.querySelector("#appScreen > header"); if (hdr) hdr.after(t);
+  const kp = $("kpis"); if (kp) kp.insertAdjacentHTML("beforebegin", `<div class="v2-hello"><h2 id="v2Hi"></h2><p id="v2HiSub"></p></div><div class="v2-charts" id="v2Charts"></div>`);
+})();
+function v2SetTitle() {
+  const b = document.querySelector(".tab.active");
+  const el = document.querySelector("#v2Title h2"); if (!el) return;
+  const onDash = b && b.dataset.tab === "dashboard";
+  $("v2Title").style.display = onDash ? "none" : "";
+  el.textContent = b ? b.textContent.trim() : "";
+  document.querySelector("#v2Title small").textContent = new Intl.DateTimeFormat("en-US", { timeZone: TZ, weekday: "short", month: "short", day: "numeric" }).format(new Date(nowMs())) + " · Amazon time (PT)";
+}
+const v2PtDay = (ms) => new Intl.DateTimeFormat("en-CA", { timeZone: TZ, year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(ms));
+function v2Charts() {
+  if (!me || !$("v2Charts")) return;
+  const all = Object.values(tasks);
+  const h = new Date().getHours();
+  $("v2Hi").textContent = `${h < 12 ? "Good morning" : h < 17 ? "Good afternoon" : "Good evening"}, ${(me.name || "").split(" ")[0] || "there"}`;
+  const od = all.filter(isOverdue).length;
+  $("v2HiSub").textContent = new Intl.DateTimeFormat("en-US", { timeZone: TZ, weekday: "long", month: "short", day: "numeric" }).format(new Date(nowMs())) + ` · Amazon time (PT) · ${od} overdue`;
+  const days = []; for (let i = 6; i >= 0; i--) days.push(v2PtDay(nowMs() - i * 86400000));
+  const cnt = Object.fromEntries(days.map((d) => [d, 0]));
+  all.forEach((t) => {
+    if (t.status === "Completed" && t.completedAt && !isOngoing(t)) { const d = v2PtDay(toDate(t.completedAt).getTime()); if (d in cnt) cnt[d]++; }
+    (t.history || []).forEach((x) => { if (x.day && /^Completed for/.test(x.action || "") && x.day in cnt) cnt[x.day]++; });
+  });
+  const max = Math.max(1, ...Object.values(cnt));
+  const wd = (d) => new Intl.DateTimeFormat("en-US", { timeZone: "UTC", weekday: "short" }).format(new Date(d + "T12:00:00Z"));
+  const bars = days.map((d, i) => `<div class="v2-col${i === 6 ? " today" : ""}"><b>${cnt[d]}</b><i style="height:${Math.round((cnt[d] / max) * 118)}px"></i>${i === 6 ? "Today" : wd(d)}</div>`).join("");
+  const open = all.filter((t) => t.status !== "Completed" || isOngoing(t));
+  const ovd = open.filter(isOverdue);
+  const seg = [["Assigned", open.filter((t) => t.status === "Not Started" && !isOverdue(t)).length, "#64748b"],
+    ["In progress", open.filter((t) => t.status === "In Progress" && !isOverdue(t)).length, "#7c22e6"],
+    ["On hold", open.filter((t) => t.status === "On Hold" && !isOverdue(t)).length, "#f59e0b"],
+    ["Overdue", ovd.length, "#e11d48"]];
+  const tot = seg.reduce((s, x) => s + x[1], 0);
+  let acc = 0; const stops = tot ? seg.map(([, n, c]) => { const a = acc; acc += (n / tot) * 100; return `${c} ${a}% ${acc}%`; }).join(",") : "#e5e7eb 0 100%";
+  $("v2Charts").innerHTML = `<div class="v2-chart glass"><h4>Tasks completed</h4><div class="sub">Last 7 days (PT) · includes ongoing completions</div><div class="v2-bars">${bars}</div></div>
+    <div class="v2-chart glass"><h4>Open tasks by status</h4><div class="sub">Right now</div><div class="v2-donut" style="background:conic-gradient(${stops})"><div>${tot}<small>open</small></div></div>
+    <div class="v2-leg">${seg.map(([l, n, c]) => `<span style="--c:${c}">${l} ${n}</span>`).join("")}</div></div>`;
+}
+{
+  const _rd = renderDashboard; renderDashboard = function () { _rd(); try { v2Charts(); } catch (e) { console.warn("v2 charts", e); } };
+  const _sw = switchTab; switchTab = function (tab) { _sw(tab); v2SetTitle(); };
+  document.querySelectorAll(".tab").forEach((b) => b.addEventListener("click", v2SetTitle));
+  setTimeout(v2SetTitle, 0);
+}
