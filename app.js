@@ -1697,3 +1697,62 @@ function v2Charts() {
   document.querySelectorAll(".tab").forEach((b) => b.addEventListener("click", v2SetTitle));
   setTimeout(v2SetTitle, 0);
 }
+
+// ===== V2.1 GLASS + FIT (part of V2 design; delete together with the V2 block to go back) =====
+(function v21Mount() {
+  const st = document.createElement("style"); st.id = "v21css";
+  st.textContent = `
+body { background: radial-gradient(1000px 760px at 88% 70%, rgba(176,38,255,.95) 0%, transparent 62%),
+  radial-gradient(800px 600px at 5% 5%, #15104a 0%, transparent 70%), linear-gradient(120deg,#17104a 0%,#33108a 42%,#7a12dc 78%,#5c0cb8 100%) !important;
+  background-attachment: fixed !important; }
+.bg-orbs { display:none; }
+.glass { background:linear-gradient(145deg,rgba(255,255,255,.78),rgba(255,255,255,.58)) !important; border:1px solid rgba(255,255,255,.55) !important;
+  backdrop-filter:blur(18px) saturate(140%); -webkit-backdrop-filter:blur(18px) saturate(140%); box-shadow:0 18px 40px -18px rgba(10,0,40,.55) !important; }
+th { background:rgba(255,255,255,.35) !important; }
+th, td { border-bottom-color:rgba(26,18,64,.08); }
+tr.overdue td { background:rgba(255,228,234,.72) !important; }
+tr.ongoing td { background:rgba(245,238,255,.70) !important; }
+tbody tr:hover { background:rgba(255,255,255,.35) !important; }
+.cred-table td.cr-store, .cred-table td.cr-client { background:rgba(245,240,255,.75) !important; }
+@media (min-width: 901px) {
+  #appScreen { position:relative; isolation:isolate; background:transparent !important; box-shadow:none !important; }
+  #appScreen::before { content:""; position:absolute; inset:0; border-radius:24px; z-index:-1; pointer-events:none;
+    background:linear-gradient(160deg,rgba(255,255,255,.14),rgba(255,255,255,.06)); border:1px solid rgba(255,255,255,.22);
+    backdrop-filter:blur(22px); -webkit-backdrop-filter:blur(22px); box-shadow:0 30px 70px -20px rgba(0,0,0,.55); }
+  .topbar { background:linear-gradient(180deg,rgba(18,10,58,.55),rgba(40,10,105,.45)) !important; backdrop-filter:blur(22px); -webkit-backdrop-filter:blur(22px);
+    border:1px solid rgba(255,255,255,.16) !important; }
+}
+#v2Title h2, .v2-hello h2, .tabpane > h3, .section-head h3 { color:#fff !important; text-shadow:0 2px 12px rgba(10,0,40,.35); }
+#v2Title small, .v2-hello p, .section-head .muted, .tabpane > .muted, .tabpane > p.small, .legend, .empty { color:rgba(240,234,255,.85) !important; }
+.legend b { color:#fff; }
+.card .lbl, .v2-chart .sub { color:#4b4370; }
+
+/* fit at 100% zoom */
+#taskToolbar select, .toolbar select { width:auto; max-width:190px; }
+#taskToolbar input[type=date] { width:136px; }
+td select, td input[type=date], td input.inl { width:100%; }
+td select.inl:not([data-st]) { min-width:84px; max-width:170px; }
+td select.inl[data-st] { width:auto; }
+.msel-btn { max-width:118px; }
+td.title-cell { min-width:120px; max-width:260px; }
+td input[type=date] { width:100%; min-width:118px; max-width:132px; }
+.tm-btns { flex-wrap:wrap; }
+th, td { padding:8px 6px; }
+
+/* Generate OTP stays on screen while scrolling */
+.otp-box { position:sticky; top:10px; z-index:15; }
+`;
+  document.head.appendChild(st);
+})();
+
+// V2.1b: profile menu readable in the dark sidebar
+(function () {
+  const st = document.createElement("style"); st.id = "v21bcss";
+  st.textContent = `
+.topbar .menu { background:linear-gradient(180deg,rgba(28,14,78,.96),rgba(52,16,120,.96)) !important; border:1px solid rgba(255,255,255,.16) !important; box-shadow:0 18px 40px -12px rgba(0,0,0,.7) !important; }
+.topbar .menu-item { color:#ece6ff; }
+.topbar .menu-item:hover { background:rgba(255,255,255,.12); color:#fff; }
+.topbar .menu-item.danger-txt { color:#fb7185; }
+`;
+  document.head.appendChild(st);
+})();
