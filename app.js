@@ -919,7 +919,7 @@ function renderDashboard() {
     }).join("");
 
   
-  const byProj = {};
+const byProj = {};
   all.forEach((t) => (byProj[t.projectId] ??= []).push(t));
   $("byProject").querySelector("tbody").innerHTML = Object.entries(byProj)
     .map(([pid, ts]) => `<tr><td>${esc(projects[pid]?.name || ts[0].projectName)}</td><td>${ts.length}</td>
@@ -1809,6 +1809,7 @@ dialog td { color:#1a1240; } dialog th { color:#6b6489 !important; background:#f
 })();
 // V2.2b: history popup scrolls
 (function () { const st = document.createElement("style"); st.textContent = "#historyList { max-height:62vh; overflow-y:auto; padding-right:4px; }"; document.head.appendChild(st); })();
+
 // ===== V2.3 DARKER GLASS (part of V2 design) =====
 (function v23Mount() {
   const st = document.createElement("style"); st.id = "v23css";
