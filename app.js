@@ -918,6 +918,7 @@ function renderDashboard() {
         <td>${fmtDur(a) || "–"}</td><td>${od ? `<span class="badge s-overdue">${od}</span>` : 0}</td></tr>`;
     }).join("");
 
+  
   const byProj = {};
   all.forEach((t) => (byProj[t.projectId] ??= []).push(t));
   $("byProject").querySelector("tbody").innerHTML = Object.entries(byProj)
@@ -1808,3 +1809,30 @@ dialog td { color:#1a1240; } dialog th { color:#6b6489 !important; background:#f
 })();
 // V2.2b: history popup scrolls
 (function () { const st = document.createElement("style"); st.textContent = "#historyList { max-height:62vh; overflow-y:auto; padding-right:4px; }"; document.head.appendChild(st); })();
+// ===== V2.3 DARKER GLASS (part of V2 design) =====
+(function v23Mount() {
+  const st = document.createElement("style"); st.id = "v23css";
+  st.textContent = `
+body { background: radial-gradient(900px 700px at 90% 75%, rgba(140,30,220,.55) 0%, transparent 60%),
+  radial-gradient(800px 600px at 0% 0%, #0a0726 0%, transparent 70%), linear-gradient(120deg,#07051a 0%,#140a3d 45%,#2e0b6e 80%,#1d0850 100%) !important; background-attachment:fixed !important; }
+@media (min-width: 901px) {
+  #appScreen::before { background:linear-gradient(160deg,rgba(14,8,40,.55),rgba(20,8,55,.45)) !important; border-color:rgba(255,255,255,.10) !important; }
+  .topbar { background:linear-gradient(180deg,rgba(8,5,26,.80),rgba(22,8,60,.75)) !important; border-color:rgba(255,255,255,.10) !important; }
+  .tab { color:rgba(236,230,255,.85) !important; }
+}
+.glass { background:linear-gradient(145deg,rgba(40,22,100,.55),rgba(20,10,55,.55)) !important; border:1px solid rgba(180,140,255,.22) !important;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.12), 0 18px 40px -18px rgba(0,0,0,.8) !important; }
+th { background:rgba(10,5,30,.45) !important; color:#cbb8ff !important; }
+th, td { border-bottom-color:rgba(255,255,255,.08) !important; }
+tbody tr:hover { background:rgba(155,77,255,.12) !important; }
+tr.overdue td { background:rgba(225,29,72,.16) !important; }
+tr.ongoing td { background:rgba(124,34,230,.16) !important; }
+.toolbar input, .toolbar select, .search-bar input, #otpSecret, .otp-box input, .msel-btn { background:rgba(0,0,0,.30) !important; border-color:rgba(180,140,255,.30) !important; }
+button.secondary { background:rgba(255,255,255,.08) !important; border-color:rgba(180,140,255,.35) !important; }
+.cred-table td.cr-store, .cred-table td.cr-client { background:rgba(124,34,230,.18) !important; }
+.otp-out { background:rgba(0,0,0,.30) !important; border-color:rgba(180,140,255,.5) !important; }
+.v2-donut div { background:rgba(8,5,26,.85) !important; }
+.card .lbl, .v2-chart .sub, .v2-leg, .v2-col, td .muted, td .small, .tm-start, td.title-cell .desc { color:rgba(220,210,255,.75) !important; }
+`;
+  document.head.appendChild(st);
+})();
