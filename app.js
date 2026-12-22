@@ -918,8 +918,7 @@ function renderDashboard() {
         <td>${fmtDur(a) || "–"}</td><td>${od ? `<span class="badge s-overdue">${od}</span>` : 0}</td></tr>`;
     }).join("");
 
-  
-const byProj = {};
+   const byProj = {};
   all.forEach((t) => (byProj[t.projectId] ??= []).push(t));
   $("byProject").querySelector("tbody").innerHTML = Object.entries(byProj)
     .map(([pid, ts]) => `<tr><td>${esc(projects[pid]?.name || ts[0].projectName)}</td><td>${ts.length}</td>
