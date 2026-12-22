@@ -1806,3 +1806,5 @@ dialog td { color:#1a1240; } dialog th { color:#6b6489 !important; background:#f
 `;
   document.head.appendChild(st);
 })();
+// V2.2b: history popup scrolls
+(function () { const st = document.createElement("style"); st.textContent = "#historyList { max-height:62vh; overflow-y:auto; padding-right:4px; }"; document.head.appendChild(st); })();
