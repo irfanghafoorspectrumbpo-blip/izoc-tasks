@@ -1958,3 +1958,14 @@ input[type=text], input[type=password], input[type=email], input[type=search], i
   setInterval(() => { if (currentTab === "creds") tickOtp(); }, 1000);
   try { if (currentTab === "creds") renderCreds(); } catch (e) {}
 })();
+
+
+// ===== V2.5 Calibri bold 13px (replaces V2.4 font) =====
+(function v25Mount() {
+  const st = document.createElement("style"); st.id = "v25css";
+  st.textContent = `
+html body, body *, body input, body button, body select, body textarea { font-family:Calibri, Carlito, 'Segoe UI', sans-serif !important; font-style:normal !important; font-weight:700 !important; }
+body, td, th, input, select, button, textarea, label, .tab, .msel-btn, .msel-item, .small, small, .muted { font-size:13px !important; }
+`;
+  document.head.appendChild(st);
+})();
