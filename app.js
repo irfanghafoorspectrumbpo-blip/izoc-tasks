@@ -2079,3 +2079,49 @@ ${L} .v28-tg span.on { background:#fff; box-shadow:0 0 10px rgba(250,204,21,.6);
     if ((t && !t.querySelector(".v28-tg")) || (s && !s.parentElement.querySelector(".v28-tg"))) place(); }); })
     .observe(document.body, { childList: true, subtree: true });
 })();
+
+
+// ===== V2.9 fixes: light menu/tab, toggle on right, passwords shown, name colours for everyone =====
+(function v29Mount() {
+  const st = document.createElement("style"); st.id = "v29css";
+  st.textContent = `
+#v2Title { justify-content:flex-start !important; } #v2Title .v28-tg { order:2; margin-left:auto; margin-right:8px; } #v2Title small { order:3; font-variant-numeric:tabular-nums; }
+.v2-hello .v28-tg { margin:0 8px 0 0; } #v2HiSub { font-variant-numeric:tabular-nums; }
+html.v28-light .topbar .menu-item, html.v28-light .menu-item { color:#1a1240 !important; }
+html.v28-light .topbar .menu-item:hover { background:rgba(124,34,230,.10) !important; color:#1a1240 !important; }
+html.v28-light .topbar .menu-item.danger-txt { color:#e11d48 !important; }
+html.v28-light #profileMenu { background:linear-gradient(145deg,rgba(255,255,255,.96),rgba(245,240,255,.94)) !important; border:1px solid rgba(124,34,230,.18) !important; }
+html.v28-light .tab.active, html.v28-light .tab.active:hover { color:#fff !important; background:linear-gradient(90deg,rgba(155,77,255,.95),rgba(109,24,214,.75)) !important; }
+.v29-asg { display:inline-block; padding:2px 8px; border-radius:7px; color:#fff !important; border:1px solid; }
+`;
+  document.head.appendChild(st);
+
+  // passwords visible by default
+  try { const cb = $("credShow"); if (cb) { cb.checked = true; if (currentTab === "creds") renderCreds(); } } catch (e) {}
+
+  // assignee shown as plain text (no edit right) also gets its colour box
+  const hue = (s) => { let h = 0; for (const c of String(s)) h = (h * 31 + c.charCodeAt(0)) >>> 0; return (h * 137.508) % 360; };
+  const _ms = mselBtn;
+  mselBtn = function (key, ids, can = true, empty) {
+    const html = _ms(key, ids, can, empty);
+    if (can || !String(key).startsWith("asg:") || !ids || !ids.length) return html;
+    const h = hue(userName(ids[0]));
+    return html.replace("<span ", `<span class="v29-asg" style="background:hsl(${h},62%,34%) !important;border-color:hsl(${h},75%,58%) !important" `);
+  };
+
+  // live PT date + time with seconds; theme button to the left of it
+  const fD = new Intl.DateTimeFormat("en-US", { timeZone: TZ, weekday: "short", month: "short", day: "numeric" });
+  const fL = new Intl.DateTimeFormat("en-US", { timeZone: TZ, weekday: "long", month: "short", day: "numeric" });
+  const fT = new Intl.DateTimeFormat("en-US", { timeZone: TZ, hour: "numeric", minute: "2-digit", second: "2-digit" });
+  function tick() {
+    const d = new Date(nowMs()), tm = fT.format(d) + " PT";
+    const sm = document.querySelector("#v2Title small"); if (sm) { const v = fD.format(d) + " \u00b7 " + tm; if (sm.textContent !== v) sm.textContent = v; }
+    const hs = document.getElementById("v2HiSub");
+    if (hs) {
+      const m = hs.textContent.match(/\u00b7\s*(\d+ overdue)/); const v = fL.format(d) + " \u00b7 " + tm + (m ? " \u00b7 " + m[1] : "");
+      if (hs.textContent !== v) hs.textContent = v;
+      const b = hs.parentElement.querySelector(".v28-tg"); if (b && b.nextElementSibling !== hs) hs.before(b);
+    }
+  }
+  tick(); setInterval(tick, 1000);
+])();
