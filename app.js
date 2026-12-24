@@ -2179,3 +2179,334 @@ html.v28-light .v30-tg { background:rgba(124,34,230,.08) !important; border-colo
     brand.appendChild(b);
   }
 })();
+
+
+// ===== V3.1 Team group chat =====
+(function v31Chat() {
+  const FS = "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+  const MAXB = 700 * 1024;
+  const hue = (s) => { let h = 0; for (const c of String(s)) h = (h * 31 + c.charCodeAt(0)) >>> 0; return (h * 137.508) % 360; };
+  const chatTeam = () => (isOwner() ? viewTeam : teamOf(me));
+  const EMO = "😀 😂 🤣 😊 😍 😘 😎 🤔 😅 😢 😭 😡 👍 👎 👏 🙏 💪 🔥 🎉 ✅ ❌ ⚠️ ❤️ 💯 👀 🙌 🤝 ☕ 🚀 ⭐ 📦 📌 📎 📷 🕒 💰 📈 🛒 😴 🥳".split(" ");
+
+  const st = document.createElement("style"); st.id = "v31css";
+  st.textContent = `
+#tab-chat { padding:10px 14px 14px; }
+.v31-wrap { display:flex; flex-direction:column; height:calc(100vh - 150px); min-height:420px; border-radius:18px; overflow:hidden;
+  background:rgba(10,4,30,.35); border:1px solid rgba(255,255,255,.14); }
+@media (min-width: 901px) { .v31-wrap { height:calc(125vh - 190px); } }
+.v31-list { flex:1; overflow-y:auto; padding:14px 16px; display:flex; flex-direction:column; gap:4px; }
+.v31-day { align-self:center; font-size:12px !important; padding:3px 12px; border-radius:999px; background:rgba(255,255,255,.12); color:#e9e3ff; margin:10px 0 4px; }
+.v31-row { display:flex; align-items:flex-end; gap:8px; max-width:72%; align-self:flex-start; }
+.v31-row.me { align-self:flex-end; flex-direction:row-reverse; }
+.v31-av { width:30px; height:30px; border-radius:50%; flex:0 0 30px; display:grid; place-items:center; color:#fff; font-size:11px !important; font-weight:700; overflow:hidden; }
+.v31-av img { width:100%; height:100%; object-fit:cover; }
+.v31-row.cont .v31-av { visibility:hidden; }
+.v31-b { position:relative; padding:7px 11px 18px; border-radius:14px; color:#fff; min-width:90px; word-wrap:break-word; overflow-wrap:anywhere;
+  box-shadow:0 4px 14px -6px rgba(0,0,0,.5); border:1px solid rgba(255,255,255,.18); }
+.v31-row:not(.me) .v31-b { border-bottom-left-radius:4px; }
+.v31-row.me .v31-b { border-bottom-right-radius:4px; }
+.v31-b .v31-n { display:block; font-size:12px !important; opacity:.9; margin-bottom:2px; }
+.v31-row.cont .v31-n, .v31-row.me .v31-n { display:none; }
+.v31-b .v31-t { position:absolute; right:9px; bottom:3px; font-size:10.5px !important; opacity:.75; }
+.v31-b a { color:#fff; text-decoration:underline; }
+.v31-b.auto { border:1px dashed rgba(255,255,255,.55); }
+.v31-img { display:block; max-width:280px; max-height:260px; border-radius:10px; margin:2px 0 4px; cursor:zoom-in; }
+.v31-file { display:flex; align-items:center; gap:8px; padding:7px 9px; border-radius:10px; background:rgba(0,0,0,.22); margin:2px 0 4px; cursor:pointer; }
+.v31-file b { font-size:13px !important; }
+.v31-del { position:absolute; top:-8px; right:-8px; width:20px; height:20px; border-radius:50%; padding:0; min-width:0; display:none; font-size:11px !important;
+  background:#e11d48 !important; color:#fff !important; border:0 !important; line-height:20px; }
+.v31-b:hover .v31-del { display:block; }
+.v31-bar { display:flex; align-items:flex-end; gap:8px; padding:10px 12px; border-top:1px solid rgba(255,255,255,.14); background:rgba(255,255,255,.06); position:relative; }
+.v31-bar textarea { flex:1; resize:none; min-height:40px; max-height:140px; padding:9px 12px; border-radius:14px; }
+.v31-ib { min-width:0; width:40px; height:40px; padding:0; border-radius:50%; display:grid; place-items:center; font-size:19px !important;
+  background:rgba(255,255,255,.1) !important; border:1px solid rgba(255,255,255,.2) !important; box-shadow:none !important; }
+.v31-send { background:linear-gradient(135deg,#9b4dff,#6d18d6) !important; color:#fff !important; }
+.v31-emo { position:absolute; bottom:58px; left:10px; width:300px; display:grid; grid-template-columns:repeat(8,1fr); gap:2px; padding:8px; border-radius:14px;
+  background:rgba(25,12,60,.97); border:1px solid rgba(255,255,255,.2); z-index:20; }
+.v31-emo button { min-width:0; padding:4px 0; font-size:20px !important; background:transparent !important; border:0 !important; box-shadow:none !important; }
+.v31-emo button:hover { background:rgba(255,255,255,.12) !important; }
+.v31-pend { display:flex; align-items:center; gap:8px; padding:6px 12px; font-size:13px !important; color:#e9e3ff; background:rgba(255,255,255,.08); }
+.v31-pend img { height:44px; border-radius:6px; }
+.v31-men { position:absolute; bottom:58px; left:100px; width:240px; max-height:240px; overflow-y:auto; padding:6px; border-radius:12px;
+  background:rgba(25,12,60,.97); border:1px solid rgba(255,255,255,.2); z-index:21; }
+.v31-men div { display:flex; align-items:center; gap:8px; padding:6px 8px; border-radius:8px; color:#fff; cursor:pointer; font-size:14px !important; }
+.v31-men div.on, .v31-men div:hover { background:rgba(155,77,255,.45); }
+.v31-at { font-weight:800; padding:0 4px; border-radius:5px; background:rgba(255,255,255,.22); }
+.v31-at.me { background:#facc15; color:#1a1240; }
+.v31-b.ment { box-shadow:0 0 0 2px #facc15, 0 4px 14px -6px rgba(0,0,0,.5); }
+.v31-badge { display:inline-block; margin-left:6px; min-width:18px; padding:0 5px; border-radius:999px; background:#22c55e; color:#fff; font-size:11px !important; text-align:center; }
+.v31-empty { margin:auto; color:rgba(240,234,255,.7); }
+.v31-zoom { position:fixed; inset:0; background:rgba(0,0,0,.85); z-index:9999; display:grid; place-items:center; cursor:zoom-out; }
+.v31-zoom img { max-width:92vw; max-height:92vh; border-radius:8px; }
+html.v28-light .v31-wrap { background:rgba(255,255,255,.55); border-color:rgba(124,34,230,.18); }
+html.v28-light .v31-day { background:rgba(124,34,230,.1); color:#2a2050; }
+html.v28-light .v31-bar { background:rgba(255,255,255,.6); border-top-color:rgba(124,34,230,.15); }
+html.v28-light .v31-ib:not(.v31-send) { background:rgba(124,34,230,.08) !important; border-color:rgba(124,34,230,.25) !important; }
+html.v28-light .v31-pend { color:#1a1240; background:rgba(124,34,230,.06); }
+html.v28-light .v31-empty { color:#4b4370; }
+html.v30-mini .tab .v31-badge { position:absolute; margin:0; transform:translate(-6px,-10px); }
+`;
+  document.head.appendChild(st);
+
+  // tab + pane
+  const nav = $("tabs"), teamBtn = nav && nav.querySelector('[data-tab="team"]');
+  if (!nav || $("tab-chat")) return;
+  const btn = document.createElement("button"); btn.className = "tab"; btn.dataset.tab = "chat"; btn.title = "Group Chat"; btn.style.position = "relative";
+  btn.innerHTML = `<span class="v30-ic"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20.5l1.4-4.9A8 8 0 1 1 21 12z"/><path d="M8.5 11h7M8.5 14.5h4"/></svg></span><span class="v30-lbl">Group Chat</span><span class="v31-badge" style="display:none"></span>`;
+  (teamBtn ? teamBtn.after(btn) : nav.appendChild(btn));
+  btn.onclick = () => switchTab("chat");
+  const pane = document.createElement("main"); pane.id = "tab-chat"; pane.className = "tabpane hidden";
+  pane.innerHTML = `<div class="v31-wrap">
+    <div class="v31-list" id="v31List"><div class="v31-empty">No messages yet. Say hi 👋</div></div>
+    <div class="v31-pend" id="v31Pend" style="display:none"></div>
+    <div class="v31-bar">
+      <button type="button" class="v31-ib" id="v31EmoBtn" title="Emoji">😊</button>
+      <button type="button" class="v31-ib" id="v31AttBtn" title="Attach file">📎</button>
+      <input type="file" id="v31File" style="display:none" />
+      <textarea id="v31Txt" rows="1" placeholder="Type a message… (Enter = send, Shift+Enter = new line, Ctrl+V to paste an image)" autocomplete="off"></textarea>
+      <button type="button" class="v31-ib v31-send" id="v31Send" title="Send">➤</button>
+      <div class="v31-men" id="v31Men" style="display:none"></div>
+      <div class="v31-emo" id="v31Emo" style="display:none">${EMO.map((e) => `<button type="button">${e}</button>`).join("")}</div>
+    </div></div>`;
+  const last = document.querySelector("#tab-team") || [...document.querySelectorAll(".tabpane")].pop();
+  last.after(pane);
+
+  const _tv = tabVisible; tabVisible = function (t) { return t === "chat" ? !!me && ["senior", "supervisor", "member"].includes(me.role) : _tv(t); };
+  const _sw = switchTab; switchTab = function (t) { _sw(t); if (t === "chat") { seen(); setTimeout(() => scrollEnd(true), 30); $("v31Txt").focus(); } };
+
+  // ---------- data ----------
+  let F = null, unsub = null, curKey = "", msgs = [], firstLoad = true;
+  const fileCache = {};
+  const lsKey = () => "v31seen_" + chatTeam();
+  function seen() { const m = msgs[msgs.length - 1]; if (m) localStorage.setItem(lsKey(), String(m.ms)); badge(); }
+  function badge() {
+    const b = btn.querySelector(".v31-badge"); if (!me) { b.style.display = "none"; return; }
+    const since = +localStorage.getItem(lsKey()) || 0;
+    const n = currentTab === "chat" ? 0 : msgs.filter((m) => m.ms > since && m.uid !== me.uid).length;
+    b.textContent = n ? (n > 99 ? "99+" : String(n)) : ""; b.style.display = n ? "" : "none";
+  }
+  async function sub() {
+    const key = me && tabVisible("chat") ? me.uid + "|" + chatTeam() : "";
+    if (key === curKey) return;
+    curKey = key; if (unsub) { unsub(); unsub = null; } msgs = []; firstLoad = true; render();
+    if (!key) return;
+    F = F || await import(FS);
+    const q = F.query(F.collection(db, "teams", chatTeam(), "chat"), F.orderBy("createdAt", "desc"), F.limit(300));
+    unsub = F.onSnapshot(q, (snap) => {
+      msgs = snap.docs.map((d) => { const x = d.data({ serverTimestamps: "estimate" }); return { id: d.id, ...x, ms: toDate(x.createdAt)?.getTime() || nowMs() }; }).reverse();
+      render(); if (currentTab === "chat") seen(); else badge();
+    }, (err) => { console.warn("chat", err); $("v31List").innerHTML = `<div class="v31-empty">Chat can't load: ${esc(niceErr(err))}. (Publish the latest Firestore rules.)</div>`; });
+  }
+  setInterval(sub, 1500);
+
+  // ---------- render ----------
+  const fmtT = (ms) => new Date(ms).toLocaleTimeString("en-US", { timeZone: TZ, hour: "numeric", minute: "2-digit" });
+  const fmtD = (ms) => new Intl.DateTimeFormat("en-US", { timeZone: TZ, weekday: "short", month: "short", day: "numeric", year: "numeric" }).format(new Date(ms));
+  const teamPeople = () => Object.values(allUsers).filter((u) => u.uid && teamOf(u) === chatTeam() && ["senior", "supervisor", "member"].includes(u.role) && u.name);
+  const reEsc = (x) => x.replace(/[.*+?^${}()|[\]\]/g, "\\$&");
+  function linkify(s) {
+    let h = esc(s).replace(/(https?:\/\/[^\s<]+)/g, '<a href="$1" target="_blank" rel="noopener">$1</a>');
+    const ppl = teamPeople().sort((a, b) => b.name.length - a.name.length);
+    if (ppl.length) h = h.replace(new RegExp("@(" + ppl.map((u) => reEsc(esc(u.name))).join("|") + ")", "g"),
+      (m, n) => `<span class="v31-at${me && esc(me.name || "") === n ? " me" : ""}">@${n}</span>`);
+    return h.replace(/\n/g, "<br>");
+  }
+  const kb = (n) => (n >= 1048576 ? (n / 1048576).toFixed(1) + " MB" : Math.max(1, Math.round(n / 1024)) + " KB");
+  function avatar(uid, name) {
+    const u = allUsers[uid] || users[uid];
+    if (u?.photo) return `<span class="v31-av"><img src="${esc(u.photo)}" alt=""></span>`;
+    return `<span class="v31-av" style="background:hsl(${hue(name)},62%,40%)">${esc(initials(name))}</span>`;
+  }
+  function scrollEnd(force) { const l = $("v31List"); if (force || l.scrollHeight - l.scrollTop - l.clientHeight < 160) l.scrollTop = l.scrollHeight; }
+  function render() {
+    const l = $("v31List"); if (!l) return;
+    if (!msgs.length) { l.innerHTML = `<div class="v31-empty">No messages yet. Say hi 👋</div>`; return; }
+    let html = "", lastDay = "", lastUid = "", lastMs = 0;
+    const canDel = (m) => m.uid === me?.uid || isOwner() || (isSenior() && teamOf(me) === chatTeam());
+    for (const m of msgs) {
+      const day = fmtD(m.ms);
+      if (day !== lastDay) { html += `<div class="v31-day">${day}</div>`; lastDay = day; lastUid = ""; }
+      const name = userName(m.uid) !== "(unknown)" ? userName(m.uid) : m.name || "?";
+      const h = hue(name), mine = m.uid === me?.uid, cont = m.uid === lastUid && m.ms - lastMs < 5 * 60000;
+      let body = "";
+      if (m.fileId) {
+        const isImg = /^image\//.test(m.ftype || "");
+        body += isImg ? `<img class="v31-img" data-fid="${esc(m.fileId)}" alt="${esc(m.fname)}" src="${fileCache[m.fileId] || "data:image/gif;base64,R0lGODlhAQABAAAAACw="}">`
+          : `<div class="v31-file" data-fid="${esc(m.fileId)}">📄 <span><b>${esc(m.fname)}</b><br><small>${kb(m.fsize || 0)} · click to download</small></span></div>`;
+      }
+      if (m.text) body += `<div>${linkify(m.text)}</div>`;
+      html += `<div class="v31-row${mine ? " me" : ""}${cont ? " cont" : ""}">${avatar(m.uid, name)}
+        <div class="v31-b${m.kind === "auto" ? " auto" : ""}${!mine && me && (m.mentions || []).includes(me.uid) ? " ment" : ""}" style="background:hsl(${h},58%,${mine ? 38 : 32}%);border-color:hsl(${h},70%,55%)">
+        ${canDel(m) ? `<button type="button" class="v31-del" data-del="${esc(m.id)}" title="Delete">✕</button>` : ""}
+        <span class="v31-n" style="color:hsl(${h},90%,82%)">${esc(name)}</span>${body}<span class="v31-t">${fmtT(m.ms)}</span></div></div>`;
+      lastUid = m.uid; lastMs = m.ms;
+    }
+    const atEnd = firstLoad || l.scrollHeight - l.scrollTop - l.clientHeight < 160;
+    l.innerHTML = html;
+    l.querySelectorAll("img.v31-img").forEach((im) => { if (!fileCache[im.dataset.fid]) loadFile(im.dataset.fid).then((u) => { if (u) { im.src = u; if (atEnd) scrollEnd(true); } }); });
+    if (atEnd) scrollEnd(true); firstLoad = false;
+  }
+
+  // ---------- files ----------
+  const b64 = (u8) => { let s = ""; for (let i = 0; i < u8.length; i += 32768) s += String.fromCharCode.apply(null, u8.subarray(i, i + 32768)); return btoa(s); };
+  const unb64 = (s) => { const b = atob(s), u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return u; };
+  const pipe = async (blob, T) => new Uint8Array(await new Response(blob.stream().pipeThrough(new T("gzip"))).arrayBuffer());
+  async function loadFile(fid, raw) {
+    if (!raw && fileCache[fid]) return fileCache[fid];
+    try {
+      F = F || await import(FS);
+      const s = await F.getDoc(F.doc(db, "teams", chatTeam(), "chatFiles", fid)); if (!s.exists()) return null;
+      const d = s.data(); let bytes = unb64(d.data);
+      if (d.gz) bytes = await pipe(new Blob([bytes]), DecompressionStream);
+      const url = URL.createObjectURL(new Blob([bytes], { type: d.type || "application/octet-stream" }));
+      fileCache[fid] = url; return url;
+    } catch (e) { console.warn("file", e); return null; }
+  }
+  async function shrinkImage(file) {
+    const img = await createImageBitmap(file);
+    let w = img.width, h = img.height, dim = 1920, q = 0.85, out = null;
+    for (let i = 0; i < 12; i++) {
+      const sc = Math.min(1, dim / Math.max(w, h)); const c = document.createElement("canvas");
+      c.width = Math.round(w * sc); c.height = Math.round(h * sc);
+      const x = c.getContext("2d"); x.fillStyle = "#fff"; x.fillRect(0, 0, c.width, c.height); x.drawImage(img, 0, 0, c.width, c.height);
+      out = await new Promise((r) => c.toBlob(r, "image/jpeg", q));
+      if (out.size <= MAXB) break;
+      if (q > 0.55) q -= 0.1; else dim = Math.round(dim * 0.8);
+    }
+    return out;
+  }
+  // returns { bytes, gz, type, name, size } ready to store, or throws
+  async function prepare(file) {
+    if (file.size > 40 * 1048576) throw new Error("File 40 MB se bari hai.");
+    let blob = file, type = file.type || "application/octet-stream", name = file.name || "file";
+    if (/^image\/(png|jpe?g|webp|bmp)$/.test(type) && file.size > MAXB) {
+      blob = await shrinkImage(file); type = "image/jpeg"; name = name.replace(/\.\w+$/, "") + ".jpg";
+    }
+    let bytes = new Uint8Array(await blob.arrayBuffer()), gz = false;
+    if (bytes.length > 20 * 1024 && typeof CompressionStream !== "undefined") {
+      const z = await pipe(blob, CompressionStream); if (z.length < bytes.length * 0.95) { bytes = z; gz = true; }
+    }
+    if (bytes.length > MAXB) throw new Error(`Compress ke baad bhi ${kb(bytes.length)} hai, 700 KB tak hi bheji ja sakti hai.`);
+    return { bytes, gz, type, name, size: file.size };
+  }
+
+  // ---------- send ----------
+  let pending = null;
+  function setPending(file) {
+    pending = file; const p = $("v31Pend");
+    if (!file) { p.style.display = "none"; p.innerHTML = ""; return; }
+    const isImg = /^image\//.test(file.type);
+    p.innerHTML = `${isImg ? `<img src="${URL.createObjectURL(file)}" alt="">` : "📄"} <span>${esc(file.name || "pasted image")} · ${kb(file.size)}${file.size > MAXB ? " · will be compressed" : ""}</span>
+      <button type="button" class="v31-ib" id="v31PendX" style="width:28px;height:28px;font-size:13px !important" title="Remove">✕</button>`;
+    p.style.display = ""; $("v31PendX").onclick = () => setPending(null); $("v31Txt").focus();
+  }
+  async function post(data) {
+    F = F || await import(FS);
+    await F.addDoc(F.collection(db, "teams", data.team || chatTeam(), "chat"),
+      Object.assign({ uid: me.uid, name: me.name || "", kind: "text", text: "", createdAt: F.serverTimestamp() }, data.msg));
+  }
+  let busy = false;
+  async function send() {
+    if (busy || !me) return;
+    const ta = $("v31Txt"), text = ta.value.trim().slice(0, 5000);
+    if (!text && !pending) return;
+    busy = true; $("v31Send").disabled = true;
+    try {
+      F = F || await import(FS);
+      const msg = { text };
+      const men = teamPeople().filter((u) => text.includes("@" + u.name)).map((u) => u.uid);
+      if (men.length) msg.mentions = men;
+      if (pending) {
+        toast("Sending file…");
+        const f = await prepare(pending);
+        const r = await F.addDoc(F.collection(db, "teams", chatTeam(), "chatFiles"),
+          { uid: me.uid, data: b64(f.bytes), gz: f.gz, type: f.type, name: f.name.slice(0, 200), size: f.size, createdAt: F.serverTimestamp() });
+        Object.assign(msg, { kind: "file", fileId: r.id, fname: f.name.slice(0, 200), ftype: f.type, fsize: f.size });
+      }
+      await post({ msg });
+      ta.value = ""; ta.style.height = ""; setPending(null);
+    } catch (err) { toast(err.message && !err.code ? err.message : niceErr(err)); }
+    busy = false; $("v31Send").disabled = false; ta.focus();
+  }
+  // @mention picker
+  let menIdx = 0, menList = [];
+  function menQuery() {
+    const ta = $("v31Txt"), pos = ta.selectionStart, before = ta.value.slice(0, pos);
+    const m = before.match(/(^|\s)@([^@\n]{0,30})$/); return m ? { start: pos - m[2].length - 1, q: m[2].toLowerCase() } : null;
+  }
+  function menShow() {
+    const box = $("v31Men"), mq = menQuery();
+    menList = mq ? teamPeople().filter((u) => u.uid !== me?.uid && u.name.toLowerCase().includes(mq.q)).slice(0, 8) : [];
+    if (!menList.length) { box.style.display = "none"; return; }
+    menIdx = Math.min(menIdx, menList.length - 1);
+    box.innerHTML = menList.map((u, i) => `<div data-i="${i}" class="${i === menIdx ? "on" : ""}">${avatar(u.uid, u.name)}<span>${esc(u.name)}</span></div>`).join("");
+    box.style.display = "";
+  }
+  function menPick(i) {
+    const u = menList[i], mq = menQuery(); if (!u || !mq) return;
+    const ta = $("v31Txt"), end = ta.selectionStart, ins = "@" + u.name + " ";
+    ta.value = ta.value.slice(0, mq.start) + ins + ta.value.slice(end);
+    ta.selectionStart = ta.selectionEnd = mq.start + ins.length; $("v31Men").style.display = "none"; ta.focus();
+  }
+  $("v31Men").addEventListener("mousedown", (e) => { const d = e.target.closest("[data-i]"); if (d) { e.preventDefault(); menPick(+d.dataset.i); } });
+  $("v31Txt").addEventListener("keyup", (e) => { if (!["ArrowUp", "ArrowDown", "Enter", "Tab", "Escape"].includes(e.key)) { menIdx = 0; menShow(); } });
+  $("v31Txt").addEventListener("click", () => menShow());
+  $("v31Txt").addEventListener("blur", () => setTimeout(() => { $("v31Men").style.display = "none"; }, 150));
+  $("v31Txt").addEventListener("keydown", (e) => {
+    if ($("v31Men").style.display === "none" || !menList.length) return;
+    if (e.key === "ArrowDown" || e.key === "ArrowUp") { e.preventDefault(); e.stopImmediatePropagation(); menIdx = (menIdx + (e.key === "ArrowDown" ? 1 : -1) + menList.length) % menList.length; menShow(); }
+    else if (e.key === "Enter" || e.key === "Tab") { e.preventDefault(); e.stopImmediatePropagation(); menPick(menIdx); }
+    else if (e.key === "Escape") { $("v31Men").style.display = "none"; }
+  }, true);
+  $("v31Send").onclick = send;
+  $("v31Txt").addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); send(); } });
+  $("v31Txt").addEventListener("input", (e) => { const t = e.target; t.style.height = "auto"; t.style.height = Math.min(140, t.scrollHeight) + "px"; });
+  $("v31Txt").addEventListener("paste", (e) => {
+    const f = [...(e.clipboardData?.items || [])].find((i) => i.kind === "file");
+    if (f) { e.preventDefault(); const file = f.getAsFile(); if (file) setPending(file); }
+  });
+  pane.addEventListener("dragover", (e) => e.preventDefault());
+  pane.addEventListener("drop", (e) => { e.preventDefault(); const f = e.dataTransfer?.files?.[0]; if (f) setPending(f); });
+  $("v31AttBtn").onclick = () => $("v31File").click();
+  $("v31File").onchange = (e) => { const f = e.target.files[0]; if (f) setPending(f); e.target.value = ""; };
+  $("v31EmoBtn").onclick = (e) => { e.stopPropagation(); const p = $("v31Emo"); p.style.display = p.style.display === "none" ? "" : "none"; };
+  $("v31Emo").onclick = (e) => {
+    const b = e.target.closest("button"); if (!b) return; e.stopPropagation();
+    const ta = $("v31Txt"), s = ta.selectionStart ?? ta.value.length;
+    ta.value = ta.value.slice(0, s) + b.textContent + ta.value.slice(ta.selectionEnd ?? s); ta.focus(); ta.selectionStart = ta.selectionEnd = s + b.textContent.length;
+  };
+  document.addEventListener("click", (e) => { if (!e.target.closest("#v31Emo")) { const p = $("v31Emo"); if (p) p.style.display = "none"; } });
+  $("v31List").addEventListener("click", async (e) => {
+    const del = e.target.closest("[data-del]");
+    if (del) {
+      if (!confirm("Delete this message?")) return;
+      const m = msgs.find((x) => x.id === del.dataset.del);
+      try { F = F || await import(FS); await F.deleteDoc(F.doc(db, "teams", chatTeam(), "chat", del.dataset.del));
+        if (m?.fileId) F.deleteDoc(F.doc(db, "teams", chatTeam(), "chatFiles", m.fileId)).catch(() => {}); } catch (err) { toast(niceErr(err)); }
+      return;
+    }
+    const im = e.target.closest("img.v31-img");
+    if (im && fileCache[im.dataset.fid]) { const z = document.createElement("div"); z.className = "v31-zoom"; z.innerHTML = `<img src="${im.src}">`; z.onclick = () => z.remove(); document.body.appendChild(z); return; }
+    const fl = e.target.closest(".v31-file");
+    if (fl) {
+      const m = msgs.find((x) => x.fileId === fl.dataset.fid); const url = await loadFile(fl.dataset.fid);
+      if (!url) { toast("File not found"); return; }
+      const a = document.createElement("a"); a.href = url; a.download = m?.fname || "file"; document.body.appendChild(a); a.click(); a.remove();
+    }
+  });
+
+  // ---------- auto message when a task is completed ----------
+  const _cs = changeStatus;
+  changeStatus = async function (t, status) {
+    let ms = t.workMs || 0;
+    if (t.status === "In Progress" && t.lastResumeAt) ms += nowMs() - toDate(t.lastResumeAt).getTime();
+    const was = t.status;
+    const r = await _cs(t, status);
+    if (status === "Completed" && (was !== "Completed" || isOngoing(t)) && me) {
+      const text = `Hi, I just completed the task "${t.title}"${isOngoing(t) ? " (today's session)" : ""} ✅ · Time taken: ${fmtDur(ms) || "under 1m"}`;
+      post({ team: teamOf(t), msg: { kind: "auto", text } }).catch((e) => console.warn("chat auto", e));
+    }
+    return r;
+  };
+})();
