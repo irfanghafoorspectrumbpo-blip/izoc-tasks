@@ -2304,7 +2304,7 @@ html.v30-mini .tab .v31-badge { position:absolute; margin:0; transform:translate
   const fmtT = (ms) => new Date(ms).toLocaleTimeString("en-US", { timeZone: TZ, hour: "numeric", minute: "2-digit" });
   const fmtD = (ms) => new Intl.DateTimeFormat("en-US", { timeZone: TZ, weekday: "short", month: "short", day: "numeric", year: "numeric" }).format(new Date(ms));
   const teamPeople = () => Object.values(allUsers).filter((u) => u.uid && teamOf(u) === chatTeam() && ["senior", "supervisor", "member"].includes(u.role) && u.name);
-  const reEsc = (x) => x.replace(/[.*+?^${}()|[\]\]/g, "\\$&");
+  const reEsc = (x) => x.split("").map((c) => (".*+?^${}()|[]/".includes(c) || c.charCodeAt(0) === 92 ? String.fromCharCode(92) + c : c)).join("");
   function linkify(s) {
     let h = esc(s).replace(/(https?:\/\/[^\s<]+)/g, '<a href="$1" target="_blank" rel="noopener">$1</a>');
     const ppl = teamPeople().sort((a, b) => b.name.length - a.name.length);
