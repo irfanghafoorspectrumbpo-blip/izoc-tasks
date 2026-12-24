@@ -2181,7 +2181,7 @@ html.v28-light .v30-tg { background:rgba(124,34,230,.08) !important; border-colo
 })();
 
 
-// ===== V3.1 Team group chat =====
+// ===== V3.1 Team group chat (v3.2: @all, notifications, unread badge) =====
 (function v31Chat() {
   const FS = "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
   const MAXB = 700 * 1024;
@@ -2235,7 +2235,7 @@ html.v28-light .v30-tg { background:rgba(124,34,230,.08) !important; border-colo
 .v31-at { font-weight:800; padding:0 4px; border-radius:5px; background:rgba(255,255,255,.22); }
 .v31-at.me { background:#facc15; color:#1a1240; }
 .v31-b.ment { box-shadow:0 0 0 2px #facc15, 0 4px 14px -6px rgba(0,0,0,.5); }
-.v31-badge { display:inline-block; margin-left:6px; min-width:18px; padding:0 5px; border-radius:999px; background:#22c55e; color:#fff; font-size:11px !important; text-align:center; }
+.v31-badge { display:inline-grid; place-items:center; margin-left:8px; min-width:20px; height:20px; padding:0 6px; border-radius:999px; background:#ef4444; color:#fff; font-size:11px !important; font-weight:800; line-height:1; box-shadow:0 0 0 2px rgba(255,255,255,.85); vertical-align:1px; }
 .v31-empty { margin:auto; color:rgba(240,234,255,.7); }
 .v31-zoom { position:fixed; inset:0; background:rgba(0,0,0,.85); z-index:9999; display:grid; place-items:center; cursor:zoom-out; }
 .v31-zoom img { max-width:92vw; max-height:92vh; border-radius:8px; }
@@ -2245,7 +2245,7 @@ html.v28-light .v31-bar { background:rgba(255,255,255,.6); border-top-color:rgba
 html.v28-light .v31-ib:not(.v31-send) { background:rgba(124,34,230,.08) !important; border-color:rgba(124,34,230,.25) !important; }
 html.v28-light .v31-pend { color:#1a1240; background:rgba(124,34,230,.06); }
 html.v28-light .v31-empty { color:#4b4370; }
-html.v30-mini .tab .v31-badge { position:absolute; margin:0; transform:translate(-6px,-10px); }
+html.v30-mini .tab .v31-badge { position:absolute; top:2px; right:6px; margin:0; min-width:16px; height:16px; font-size:10px !important; padding:0 4px; }
 `;
   document.head.appendChild(st);
 
@@ -2264,7 +2264,7 @@ html.v30-mini .tab .v31-badge { position:absolute; margin:0; transform:translate
       <button type="button" class="v31-ib" id="v31EmoBtn" title="Emoji">😊</button>
       <button type="button" class="v31-ib" id="v31AttBtn" title="Attach file">📎</button>
       <input type="file" id="v31File" style="display:none" />
-      <textarea id="v31Txt" rows="1" placeholder="Type a message… (Enter = send, Shift+Enter = new line, Ctrl+V to paste an image)" autocomplete="off"></textarea>
+      <textarea id="v31Txt" rows="1" placeholder="Type your message..." autocomplete="off"></textarea>
       <button type="button" class="v31-ib v31-send" id="v31Send" title="Send">➤</button>
       <div class="v31-men" id="v31Men" style="display:none"></div>
       <div class="v31-emo" id="v31Emo" style="display:none">${EMO.map((e) => `<button type="button">${e}</button>`).join("")}</div>
@@ -2273,7 +2273,7 @@ html.v30-mini .tab .v31-badge { position:absolute; margin:0; transform:translate
   last.after(pane);
 
   const _tv = tabVisible; tabVisible = function (t) { return t === "chat" ? !!me && ["senior", "supervisor", "member"].includes(me.role) : _tv(t); };
-  const _sw = switchTab; switchTab = function (t) { _sw(t); if (t === "chat") { seen(); setTimeout(() => scrollEnd(true), 30); $("v31Txt").focus(); } };
+  const _sw = switchTab; switchTab = function (t) { _sw(t); if (t === "chat") { seen(); const h2 = document.querySelector("#v2Title h2"); if (h2) h2.textContent = "Group Chat"; setTimeout(() => scrollEnd(true), 30); $("v31Txt").focus(); } };
 
   // ---------- data ----------
   let F = null, unsub = null, curKey = "", msgs = [], firstLoad = true;
@@ -2285,6 +2285,7 @@ html.v30-mini .tab .v31-badge { position:absolute; margin:0; transform:translate
     const since = +localStorage.getItem(lsKey()) || 0;
     const n = currentTab === "chat" ? 0 : msgs.filter((m) => m.ms > since && m.uid !== me.uid).length;
     b.textContent = n ? (n > 99 ? "99+" : String(n)) : ""; b.style.display = n ? "" : "none";
+    const base = document.title.replace(/^[(][0-9+]+[)] /, ""); document.title = n ? "(" + b.textContent + ") " + base : base;
   }
   async function sub() {
     const key = me && tabVisible("chat") ? me.uid + "|" + chatTeam() : "";
@@ -2293,13 +2294,37 @@ html.v30-mini .tab .v31-badge { position:absolute; margin:0; transform:translate
     if (!key) return;
     F = F || await import(FS);
     const q = F.query(F.collection(db, "teams", chatTeam(), "chat"), F.orderBy("createdAt", "desc"), F.limit(300));
+    let initial = true;
     unsub = F.onSnapshot(q, (snap) => {
+      if (!initial) snap.docChanges().forEach((ch) => { if (ch.type === "added" && !ch.doc.metadata.hasPendingWrites) notify(ch.doc.data()); });
+      initial = false;
       msgs = snap.docs.map((d) => { const x = d.data({ serverTimestamps: "estimate" }); return { id: d.id, ...x, ms: toDate(x.createdAt)?.getTime() || nowMs() }; }).reverse();
       render(); if (currentTab === "chat") seen(); else badge();
     }, (err) => { console.warn("chat", err); $("v31List").innerHTML = `<div class="v31-empty">Chat can't load: ${esc(niceErr(err))}. (Publish the latest Firestore rules.)</div>`; });
   }
   setInterval(sub, 1500);
 
+  // ---------- notifications ----------
+  const askPerm = () => { if ("Notification" in window && Notification.permission === "default") Notification.requestPermission().catch(() => {}); };
+  document.addEventListener("click", askPerm, { once: true });
+  let actx = null;
+  function beep() {
+    try { actx = actx || new (window.AudioContext || window.webkitAudioContext)();
+      const o = actx.createOscillator(), g = actx.createGain(); o.type = "sine"; o.frequency.value = 880; g.gain.setValueAtTime(0.0001, actx.currentTime);
+      g.gain.exponentialRampToValueAtTime(0.2, actx.currentTime + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, actx.currentTime + 0.35);
+      o.connect(g); g.connect(actx.destination); o.start(); o.stop(actx.currentTime + 0.4); } catch (e) {}
+  }
+  function notify(m) {
+    if (!me || m.uid === me.uid) return;
+    const watching = currentTab === "chat" && !document.hidden;
+    if (watching) return;
+    beep();
+    if (!("Notification" in window) || Notification.permission !== "granted") return;
+    const name = userName(m.uid) !== "(unknown)" ? userName(m.uid) : m.name || "Team";
+    const body = m.text ? m.text.slice(0, 140) : m.fileId ? "Sent a file: " + (m.fname || "") : "New message";
+    try { const n = new Notification(name + " · Group Chat", { body, tag: "v31-" + (m.uid || "") + "-" + Date.now(), icon: "favicon.png?v=2" });
+      n.onclick = () => { window.focus(); switchTab("chat"); n.close(); }; } catch (e) {}
+  }
   // ---------- render ----------
   const fmtT = (ms) => new Date(ms).toLocaleTimeString("en-US", { timeZone: TZ, hour: "numeric", minute: "2-digit" });
   const fmtD = (ms) => new Intl.DateTimeFormat("en-US", { timeZone: TZ, weekday: "short", month: "short", day: "numeric", year: "numeric" }).format(new Date(ms));
@@ -2310,6 +2335,7 @@ html.v30-mini .tab .v31-badge { position:absolute; margin:0; transform:translate
     const ppl = teamPeople().sort((a, b) => b.name.length - a.name.length);
     if (ppl.length) h = h.replace(new RegExp("@(" + ppl.map((u) => reEsc(esc(u.name))).join("|") + ")", "g"),
       (m, n) => `<span class="v31-at${me && esc(me.name || "") === n ? " me" : ""}">@${n}</span>`);
+    h = h.replace(/(^|[ (])@all(?![A-Za-z])/gi, (m, p) => p + '<span class="v31-at me">@all</span>');
     return h.replace(/\n/g, "<br>");
   }
   const kb = (n) => (n >= 1048576 ? (n / 1048576).toFixed(1) + " MB" : Math.max(1, Math.round(n / 1024)) + " KB");
@@ -2390,7 +2416,6 @@ html.v30-mini .tab .v31-badge { position:absolute; margin:0; transform:translate
     if (bytes.length > MAXB) throw new Error(`Compress ke baad bhi ${kb(bytes.length)} hai, 700 KB tak hi bheji ja sakti hai.`);
     return { bytes, gz, type, name, size: file.size };
   }
-
   // ---------- send ----------
   let pending = null;
   function setPending(file) {
@@ -2415,7 +2440,7 @@ html.v30-mini .tab .v31-badge { position:absolute; margin:0; transform:translate
     try {
       F = F || await import(FS);
       const msg = { text };
-      const men = teamPeople().filter((u) => text.includes("@" + u.name)).map((u) => u.uid);
+      const men = /(^|[ (])@all(?![A-Za-z])/i.test(text) ? teamPeople().map((u) => u.uid) : teamPeople().filter((u) => text.includes("@" + u.name)).map((u) => u.uid);
       if (men.length) msg.mentions = men;
       if (pending) {
         toast("Sending file…");
@@ -2437,10 +2462,11 @@ html.v30-mini .tab .v31-badge { position:absolute; margin:0; transform:translate
   }
   function menShow() {
     const box = $("v31Men"), mq = menQuery();
-    menList = mq ? teamPeople().filter((u) => u.uid !== me?.uid && u.name.toLowerCase().includes(mq.q)).slice(0, 8) : [];
+    menList = mq ? [{ uid: "__all", name: "all" }].filter(() => "all everyone".includes(mq.q))
+      .concat(teamPeople().filter((u) => u.uid !== me?.uid && u.name.toLowerCase().includes(mq.q)).slice(0, 8)) : [];
     if (!menList.length) { box.style.display = "none"; return; }
     menIdx = Math.min(menIdx, menList.length - 1);
-    box.innerHTML = menList.map((u, i) => `<div data-i="${i}" class="${i === menIdx ? "on" : ""}">${avatar(u.uid, u.name)}<span>${esc(u.name)}</span></div>`).join("");
+    box.innerHTML = menList.map((u, i) => `<div data-i="${i}" class="${i === menIdx ? "on" : ""}">${u.uid === "__all" ? '<span class="v31-av" style="background:#ef4444">@</span><span>all <small style="opacity:.7">(notify everyone)</small></span>' : avatar(u.uid, u.name) + "<span>" + esc(u.name) + "</span>"}</div>`).join("");
     box.style.display = "";
   }
   function menPick(i) {
