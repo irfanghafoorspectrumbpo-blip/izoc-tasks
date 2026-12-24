@@ -1980,6 +1980,7 @@ body, td, th, input, select, button, textarea, label, .tab, .msel-btn, .msel-ite
     + " input[type=text], input[type=password], input[type=email], input[type=search], input:not([type]), textarea { cursor:text !important; }";
   document.head.appendChild(st);
 })();
+
 // ===== V2.7 font 15px =====
 (function v27Mount() {
   const st = document.createElement("style"); st.id = "v27css";
