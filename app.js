@@ -1836,3 +1836,125 @@ button.secondary { background:rgba(255,255,255,.08) !important; border-color:rgb
 `;
   document.head.appendChild(st);
 })();
+
+// ===== V2.4 names color, font, darker, sparkles, cursor, creds OTP column =====
+(function v24Mount() {
+  const ARW = "data:image/png;base64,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";
+  const HND = "data:image/png;base64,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";
+  const lk = document.createElement("link"); lk.rel = "stylesheet";
+  lk.href = "https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:ital,wght@1,700&display=swap";
+  document.head.appendChild(lk);
+  const st = document.createElement("style"); st.id = "v24css";
+  st.textContent = `
+html body, body *, body input, body button, body select, body textarea { font-family:'Atkinson Hyperlegible', system-ui, sans-serif !important; font-style:italic !important; font-weight:700 !important; }
+.live-timer, #otpCode, .cr-otp { font-variant-numeric:tabular-nums; }
+body { background: radial-gradient(900px 700px at 92% 80%, rgba(110,20,190,.35) 0%, transparent 60%),
+  linear-gradient(120deg,#03020c 0%,#090520 45%,#150838 80%,#0c0424 100%) !important; background-attachment:fixed !important; }
+@media (min-width: 901px) {
+  #appScreen::before { background:linear-gradient(160deg,rgba(6,4,20,.72),rgba(12,5,34,.66)) !important; }
+  .topbar { background:linear-gradient(180deg,rgba(4,3,14,.92),rgba(12,5,34,.88)) !important; }
+}
+.glass { background:linear-gradient(145deg,rgba(22,12,58,.72),rgba(10,6,30,.74)) !important; border-color:rgba(170,130,255,.20) !important; }
+th { background:rgba(4,2,14,.6) !important; }
+.v24-name { display:inline-block; padding:2px 8px; border-radius:7px; color:#fff !important; border:1px solid; }
+.msel-btn.v24-col { color:#fff !important; }
+.msel-btn.v24-col .msel-caret, .msel-btn.v24-col .muted { color:#fff !important; }
+.otp-box { display:none !important; }
+.cred-table th.v24-store, .cred-table td.cr-store { display:none !important; }
+.cr-otp { white-space:nowrap; cursor:url(${HND}) 8 0, pointer !important; }
+.cr-otp b { font-size:15px; letter-spacing:1px; color:#7dffcf; }
+.cr-otp small { color:rgba(220,210,255,.7); margin-left:6px; }
+.v24-sp { position:fixed; width:6px; height:6px; border-radius:50%; pointer-events:none; z-index:99999; animation:v24sp .8s ease-out forwards; }
+@keyframes v24sp { from { opacity:.9; transform:translate(0,0) scale(1); } to { opacity:0; transform:translate(var(--dx),var(--dy)) scale(.2); } }
+html, body { cursor:url(${ARW}) 0 0, auto !important; }
+a, button, select, label, summary, [role=button], .tab, .msel-btn, .msel-item, input[type=checkbox], input[type=radio], .cr-copy { cursor:url(${HND}) 8 0, pointer !important; }
+input[type=text], input[type=password], input[type=email], input[type=search], input:not([type]), textarea { cursor:text !important; }
+`;
+  document.head.appendChild(st);
+
+  // 1) one colour per employee name
+  const hue = (s) => { let h = 0; for (const c of String(s)) h = (h * 31 + c.charCodeAt(0)) >>> 0; return (h * 137.508) % 360; };
+  const paint = (el, name) => { const h = hue(name); el.style.setProperty("background", `hsl(${h},62%,34%)`, "important"); el.style.setProperty("border-color", `hsl(${h},75%,58%)`, "important"); };
+  function colorNames() {
+    document.querySelectorAll(".msel-btn[data-msel^='asg:']").forEach((b) => {
+      const t = tasks[b.dataset.msel.slice(4)]; const id = t && assigneesOf(t)[0]; if (!id) return;
+      const n = userName(id); if (b.dataset.v24 === n && b.style.getPropertyValue("background")) return;
+      b.dataset.v24 = n; b.classList.add("v24-col"); paint(b, n);
+    });
+    document.querySelectorAll("td > .small.muted").forEach((d) => {
+      if (!d.textContent.startsWith("by ")) return;
+      const td = d.parentElement, tn = td.firstChild;
+      if (!tn || tn.nodeType !== 3 || !tn.textContent.trim()) return;
+      const sp = document.createElement("span"); sp.className = "v24-name";
+      sp.textContent = tn.textContent; paint(sp, tn.textContent.split(",")[0].trim());
+      td.replaceChild(sp, tn);
+    });
+  }
+  let q = false;
+  new MutationObserver(() => { if (q) return; q = true; requestAnimationFrame(() => { q = false; colorNames(); }); })
+    .observe(document.body, { childList: true, subtree: true });
+
+  // 2) sparkles behind the mouse
+  let last = 0; const cols = ["#c4b5fd", "#f0abfc", "#67e8f9", "#fde68a", "#ffffff"];
+  document.addEventListener("mousemove", (e) => {
+    const now = performance.now(); if (now - last < 28) return; last = now;
+    const z = document.documentElement.currentCSSZoom || parseFloat(getComputedStyle(document.documentElement).zoom) || 1;
+    const s = document.createElement("span"); s.className = "v24-sp";
+    const c = cols[Math.floor(Math.random() * cols.length)], r = 3 + Math.random() * 4;
+    s.style.cssText = `left:${e.clientX / z - r / 2}px;top:${e.clientY / z - r / 2}px;width:${r}px;height:${r}px;background:${c};box-shadow:0 0 6px ${c};--dx:${(Math.random() - .5) * 24}px;--dy:${8 + Math.random() * 22}px`;
+    document.body.appendChild(s); setTimeout(() => s.remove(), 820);
+  }, { passive: true });
+
+  // 3) Credentials: hide Store, add live OTP code column beside 2FA
+  const keys = new Map();
+  const keyFor = (sec) => { if (!keys.has(sec)) { const b = b32Bytes(sec); keys.set(sec, b ? crypto.subtle.importKey("raw", b, { name: "HMAC", hash: "SHA-1" }, false, ["sign"]).catch(() => null) : Promise.resolve(null)); } return keys.get(sec); };
+  async function code(sec) {
+    const k = await keyFor(sec); if (!k) return null;
+    const now = Math.floor(nowMs() / 1000), step = Math.floor(now / 30);
+    const m = new ArrayBuffer(8), v = new DataView(m); v.setUint32(0, Math.floor(step / 4294967296)); v.setUint32(4, step >>> 0);
+    const h = new Uint8Array(await crypto.subtle.sign("HMAC", k, m)), o = h[h.length - 1] & 15;
+    const n = (((h[o] & 127) << 24) | (h[o + 1] << 16) | (h[o + 2] << 8) | h[o + 3]) % 1000000;
+    return { c: String(n).padStart(6, "0"), left: 30 - (now % 30) };
+  }
+  async function tickOtp() {
+    for (const td of document.querySelectorAll("#credTable td.cr-otp")) {
+      const sec = (td.dataset.sec || "").trim();
+      if (!sec) { td.innerHTML = '<span class="muted">—</span>'; td.dataset.c = ""; continue; }
+      const r = await code(sec);
+      if (!r) { td.innerHTML = '<span class="muted small">invalid</span>'; td.dataset.c = ""; continue; }
+      td.dataset.c = r.c; td.title = "Click to copy";
+      td.innerHTML = `<b>${r.c.slice(0, 3)} ${r.c.slice(3)}</b><small>${r.left}s</small>`;
+    }
+  }
+  function addOtpCol() {
+    const tb = $("credTable"); if (!tb) return;
+    const hr = tb.querySelector("thead tr");
+    if (hr && !hr.querySelector(".v24-code")) {
+      const ths = [...hr.children]; ths[0]?.classList.add("v24-store");
+      const fa = ths.find((th) => th.textContent.trim() === "2FA");
+      if (fa) { const th = document.createElement("th"); th.className = "v24-code"; th.textContent = "Code"; fa.after(th); }
+    }
+    tb.querySelectorAll("tbody tr").forEach((tr) => {
+      tr.querySelectorAll("td[colspan='8']").forEach((td) => (td.colSpan = 9));
+      if (!tr.hasAttribute("data-pid") || tr.querySelector(".cr-otp")) return;
+      const cells = [...tr.children].filter((td) => !td.classList.contains("cr-store") && !td.classList.contains("cr-client"));
+      const fa = cells[3]; if (!fa) return;
+      const inp = fa.querySelector(".cr-in");
+      const sec = inp ? inp.value : (creds[tr.dataset.pid]?.[tr.dataset.cid]?.twofa || "");
+      const td = document.createElement("td"); td.className = "cr-otp"; td.dataset.sec = sec; fa.after(td);
+    });
+    tickOtp();
+  }
+  const _rc = renderCreds;
+  renderCreds = function () { _rc(); if (currentTab === "creds") addOtpCol(); };
+  $("credTable").addEventListener("input", (e) => {
+    const inp = e.target.closest(".cr-in[data-f='twofa']"); if (!inp) return;
+    const td = inp.closest("tr").querySelector(".cr-otp"); if (td) { td.dataset.sec = inp.value; tickOtp(); }
+  });
+  $("credTable").addEventListener("click", async (e) => {
+    const td = e.target.closest("td.cr-otp"); if (!td || !td.dataset.c) return;
+    try { await navigator.clipboard.writeText(td.dataset.c); toast("Code copied"); } catch (err) { toast("Copy failed"); }
+  });
+  setInterval(() => { if (currentTab === "creds") tickOtp(); }, 1000);
+  try { if (currentTab === "creds") renderCreds(); } catch (e) {}
+})();
