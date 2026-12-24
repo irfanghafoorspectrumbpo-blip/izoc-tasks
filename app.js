@@ -2125,3 +2125,57 @@ html.v28-light .tab.active, html.v28-light .tab.active:hover { color:#fff !impor
   }
   tick(); setInterval(tick, 1000);
 })();
+
+
+// ===== V3.0 page icons + collapsible sidebar =====
+(function v30Mount() {
+  const sv = (d) => '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' + d + "</svg>";
+  const IC = {
+    tasks: sv('<rect x="4" y="4" width="16" height="16" rx="3"/><path d="M8 9h8M8 13h8M8 17h5"/>'),
+    ongoing: sv('<path d="M21 12a9 9 0 1 1-3-6.7"/><path d="M21 4v5h-5"/>'),
+    completed: sv('<circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/>'),
+    dashboard: sv('<path d="M4 20V10M10 20V4M16 20v-8M22 20H2"/>'),
+    projects: sv('<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>'),
+    creds: sv('<circle cx="8" cy="15" r="4"/><path d="m11 12 9-9M17 6l3 3M15 8l2 2"/>'),
+    team: sv('<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><circle cx="17" cy="9" r="2.5"/><path d="M16 14.5a5 5 0 0 1 6 4.5"/>'),
+  };
+  const st = document.createElement("style"); st.id = "v30css";
+  st.textContent = `
+.tab .v30-ic { display:inline-grid; place-items:center; width:20px; margin-right:9px; vertical-align:-4px; }
+.v30-tg { margin-left:auto; min-width:0; width:28px; height:28px; padding:0; display:grid; place-items:center; border-radius:9px;
+  background:rgba(255,255,255,.08) !important; border:1px solid rgba(255,255,255,.18) !important; box-shadow:none !important; color:inherit; font-size:15px !important; line-height:1; }
+.v30-tg:hover { background:rgba(255,255,255,.16) !important; }
+html.v28-light .v30-tg { background:rgba(124,34,230,.08) !important; border-color:rgba(124,34,230,.25) !important; color:#1a1240 !important; }
+@media (min-width: 901px) {
+  .topbar, #appScreen { transition:width .2s, margin .2s, padding .2s; }
+  html.v30-mini .topbar { width:72px !important; padding:16px 8px 14px !important; }
+  html.v30-mini #appScreen { margin-left:100px !important; }
+  html.v30-mini .topbar .brand { flex-direction:column; gap:10px; padding:0 0 10px !important; }
+  html.v30-mini #brandName, html.v30-mini #tabs::before, html.v30-mini .tab .v30-lbl, html.v30-mini #teamSwitch,
+  html.v30-mini .avatar-btn .who-txt, html.v30-mini .avatar-btn .caret { display:none !important; }
+  html.v30-mini .v30-tg { margin:0; }
+  html.v30-mini .tab { text-align:center !important; padding:11px 0 !important; }
+  html.v30-mini .tab .v30-ic { margin:0; }
+  html.v30-mini .tab.active::before { left:-8px; }
+  html.v30-mini .avatar-btn { justify-content:center; padding:4px !important; }
+  html.v30-mini .menu { width:200px !important; }
+}
+@media (max-width: 900px) { .v30-tg { display:none !important; } }
+`;
+  document.head.appendChild(st);
+
+  const icons = () => document.querySelectorAll("#tabs .tab").forEach((b) => {
+    if (b.querySelector(".v30-ic")) return;
+    const t = b.textContent.trim(); b.title = t;
+    b.innerHTML = `<span class="v30-ic">${IC[b.dataset.tab] || sv('<circle cx="12" cy="12" r="8"/>')}</span><span class="v30-lbl">${t}</span>`;
+  });
+  icons();
+  const brand = document.querySelector(".topbar .brand");
+  if (brand && !brand.querySelector(".v30-tg")) {
+    const b = document.createElement("button"); b.type = "button"; b.className = "v30-tg"; b.title = "Collapse menu"; b.innerHTML = "&laquo;";
+    b.addEventListener("click", (e) => { e.preventDefault(); e.stopPropagation();
+      const m = document.documentElement.classList.toggle("v30-mini");
+      b.innerHTML = m ? "&raquo;" : "&laquo;"; b.title = m ? "Expand menu" : "Collapse menu"; });
+    brand.appendChild(b);
+  }
+})();
