@@ -1987,3 +1987,95 @@ body, td, th, input, select, button, textarea, label, .tab, .msel-btn, .msel-ite
   st.textContent = "body, td, th, input, select, button, textarea, label, .tab, .msel-btn, .msel-item, .small, small, .muted { font-size:15px !important; }";
   document.head.appendChild(st);
 })();
+
+
+// ===== V2.8 light / dark theme toggle (beside the date) =====
+(function v28Mount() {
+  const L = "html.v28-light";
+  const st = document.createElement("style"); st.id = "v28css";
+  st.textContent = `
+.v28-tg { display:inline-flex; align-items:center; gap:2px; padding:3px; margin-left:10px; vertical-align:middle; border-radius:999px;
+  background:rgba(255,255,255,.10) !important; border:1px solid rgba(255,255,255,.28) !important; backdrop-filter:blur(14px); -webkit-backdrop-filter:blur(14px);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.25), 0 6px 16px -8px rgba(0,0,0,.6) !important; min-width:0; }
+.v28-tg span { display:grid; place-items:center; width:28px; height:24px; border-radius:999px; font-size:14px !important; font-style:normal !important; line-height:1; opacity:.55; transition:all .2s; }
+.v28-tg span.on { opacity:1; background:rgba(255,255,255,.22); box-shadow:0 0 10px rgba(196,181,253,.6); }
+#v2Title { justify-content:flex-start; } .v2-hello p#v2HiSub { display:inline-block; vertical-align:middle; }
+
+${L} body { background: radial-gradient(900px 700px at 90% 78%, rgba(192,132,252,.45) 0%, transparent 60%),
+  radial-gradient(800px 600px at 0% 0%, #ffffff 0%, transparent 70%), linear-gradient(120deg,#f7f4ff 0%,#ece4ff 45%,#ddd0ff 80%,#e9ddff 100%) !important; background-attachment:fixed !important; color:#1a1240 !important; }
+@media (min-width: 901px) {
+  ${L} #appScreen::before { background:linear-gradient(160deg,rgba(255,255,255,.55),rgba(255,255,255,.35)) !important; border-color:rgba(255,255,255,.8) !important; box-shadow:0 30px 70px -24px rgba(80,40,160,.35) !important; }
+  ${L} .topbar { background:linear-gradient(180deg,rgba(255,255,255,.70),rgba(240,232,255,.62)) !important; border-color:rgba(255,255,255,.85) !important; color:#1a1240 !important; box-shadow:0 20px 50px -18px rgba(80,40,160,.35) !important; }
+  ${L} .topbar .brand { color:#1a1240 !important; border-bottom-color:rgba(26,18,64,.10) !important; }
+  ${L} #tabs::before { color:rgba(26,18,64,.45) !important; }
+  ${L} .tab { color:#3d3560 !important; } ${L} .tab:hover { color:#1a1240 !important; background:rgba(124,34,230,.08) !important; }
+  ${L} .tab.active { color:#fff !important; }
+  ${L} .team-switch select { background:rgba(255,255,255,.7) !important; color:#1a1240 !important; border-color:rgba(124,34,230,.25) !important; }
+  ${L} .profile-wrap { border-top-color:rgba(26,18,64,.10) !important; }
+  ${L} .avatar-btn { background:rgba(255,255,255,.6) !important; color:#1a1240 !important; border-color:rgba(124,34,230,.2) !important; }
+  ${L} .avatar-btn .who-txt small, ${L} .caret { color:#6b6489 !important; }
+}
+${L} .glass { background:linear-gradient(145deg,rgba(255,255,255,.72),rgba(255,255,255,.50)) !important; border:1px solid rgba(255,255,255,.85) !important;
+  box-shadow:inset 0 1px 0 #fff, 0 18px 40px -20px rgba(80,40,160,.35) !important; }
+${L} th { background:rgba(124,34,230,.08) !important; color:#4b2a99 !important; }
+${L} th, ${L} td { border-bottom-color:rgba(26,18,64,.09) !important; }
+${L} td, ${L} .list li, ${L} .rev-card, ${L} .rev-card .who, ${L} .rev-card .amt, ${L} label, ${L} .client-head { color:#1a1240 !important; }
+${L} td .muted, ${L} td .small, ${L} .tm-start, ${L} td.title-cell .desc, ${L} .client-id, ${L} .card .lbl, ${L} .v2-chart .sub, ${L} .v2-leg, ${L} .v2-col,
+${L} .rev-card .sub, ${L} .bar-legend, ${L} .toolbar label, ${L} .toolbar .small, ${L} .cr-copy, ${L} .cr-del, ${L} .cr-otp small { color:#5b5480 !important; }
+${L} #v2Title h2, ${L} .v2-hello h2, ${L} .tabpane > h3, ${L} .section-head h3, ${L} .v2-chart h4, ${L} .v2-col b, ${L} .card h3 { color:#1a1240 !important; text-shadow:none !important; }
+${L} #v2Title small, ${L} .v2-hello p, ${L} .section-head .muted, ${L} .tabpane > .muted, ${L} .tabpane > p.small, ${L} .legend, ${L} .empty { color:#4b4370 !important; }
+${L} .legend b { color:#1a1240 !important; }
+${L} tbody tr:hover { background:rgba(124,34,230,.07) !important; }
+${L} tr.overdue td { background:rgba(255,228,234,.75) !important; }
+${L} tr.ongoing td { background:rgba(237,228,255,.75) !important; }
+${L} td a, ${L} .cr-link, ${L} .cred-table td.cr-client { color:#6d18d6 !important; }
+${L} .cred-table td.cr-store, ${L} .cred-table td.cr-client { background:rgba(237,228,255,.8) !important; }
+${L} .cr-in, ${L} select.inl:not([data-st]), ${L} input.inl { color:#1a1240 !important; }
+${L} .cr-in:hover, ${L} .cr-in:focus, ${L} tr:hover select.inl:not([data-st]), ${L} tr:hover input.inl, ${L} select.inl:focus, ${L} input.inl:focus { background-color:rgba(255,255,255,.85) !important; border-color:rgba(124,34,230,.3) !important; }
+${L} input[type=date]::-webkit-calendar-picker-indicator { filter:none !important; }
+${L} .toolbar input, ${L} .toolbar select, ${L} .search-bar input, ${L} #otpSecret, ${L} .otp-box input { background:rgba(255,255,255,.75) !important; color:#1a1240 !important; border:1px solid rgba(124,34,230,.25) !important; }
+${L} .toolbar input::placeholder, ${L} .search-bar input::placeholder { color:#8a83a8 !important; }
+${L} .msel-btn:not(.v24-col) { background:rgba(255,255,255,.75) !important; color:#1a1240 !important; border-color:rgba(124,34,230,.25) !important; }
+${L} button.secondary { background:linear-gradient(180deg,#fff,#f1edfb) !important; color:#1a1240 !important; border:1px solid rgba(124,34,230,.22) !important; box-shadow:0 1px 0 #fff inset,0 3px 0 #d6cdef !important; }
+${L} .card .num { -webkit-text-fill-color:#4b1ab0 !important; color:#4b1ab0 !important; }
+${L} .v2-donut div { background:rgba(255,255,255,.85) !important; color:#1a1240 !important; }
+${L} .v2-bars { border-bottom-color:rgba(26,18,64,.15) !important; }
+${L} .client-head { background:linear-gradient(90deg,rgba(124,34,230,.16),rgba(192,38,211,.08)) !important; }
+${L} .total-row td { background:rgba(237,228,255,.9) !important; }
+${L} .live-timer, ${L} .tm .live-timer { color:#a10f0f !important; } ${L} .tm .live-timer.paused { color:#6b6489 !important; }
+${L} .cr-otp b { color:#047857 !important; }
+${L} .otp-title, ${L} .otp-hint, ${L} #otpCode { color:#1a1240 !important; }
+${L} .v28-tg { background:rgba(255,255,255,.6) !important; border-color:rgba(124,34,230,.25) !important; box-shadow:inset 0 1px 0 #fff, 0 6px 16px -8px rgba(80,40,160,.4) !important; }
+${L} .v28-tg span.on { background:#fff; box-shadow:0 0 10px rgba(250,204,21,.6); }
+`;
+  document.head.appendChild(st);
+
+  const apply = (light) => {
+    document.documentElement.classList.toggle("v28-light", light);
+    document.querySelectorAll(".v28-tg").forEach((b) => {
+      b.querySelector(".d").classList.toggle("on", !light); b.querySelector(".l").classList.toggle("on", light);
+      b.title = light ? "Dark theme" : "Light theme";
+    });
+  };
+  const isLight = () => { try { return localStorage.getItem("v28theme") === "light"; } catch (e) { return false; } };
+  const mk = () => {
+    const b = document.createElement("button"); b.type = "button"; b.className = "v28-tg";
+    b.innerHTML = `<span class="d">&#127769;</span><span class="l">&#9728;&#65039;</span>`;
+    b.addEventListener("click", (e) => { e.preventDefault(); e.stopPropagation();
+      const l = !document.documentElement.classList.contains("v28-light");
+      try { localStorage.setItem("v28theme", l ? "light" : "dark"); } catch (er) {} apply(l); });
+    return b;
+  };
+  const place = () => {
+    const t = document.getElementById("v2Title"); if (t && !t.querySelector(".v28-tg")) t.appendChild(mk());
+    const s = document.getElementById("v2HiSub"); if (s && !s.parentElement.querySelector(".v28-tg")) s.insertAdjacentElement("afterend", mk());
+    apply(isLight());
+  };
+  apply(isLight());
+  place();
+  let q = false;
+  new MutationObserver(() => { if (q) return; q = true; requestAnimationFrame(() => { q = false;
+    const t = document.getElementById("v2Title"), s = document.getElementById("v2HiSub");
+    if ((t && !t.querySelector(".v28-tg")) || (s && !s.parentElement.querySelector(".v28-tg"))) place(); }); })
+    .observe(document.body, { childList: true, subtree: true });
+})();
